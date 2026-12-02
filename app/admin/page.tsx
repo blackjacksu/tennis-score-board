@@ -8,7 +8,7 @@ export default async function AdminLoginPage() {
     redirect("/admin/matches");
   }
   return (
-    <main className="mx-auto max-w-5xl px-4 py-5">
+    <main className="site-frame">
       <Header />
       <PinForm />
     </main>

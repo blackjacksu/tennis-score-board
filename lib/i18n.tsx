@@ -11,6 +11,14 @@ import type { Team } from "./types";
 
 const dictionaries = {
   zh: {
+    matchCentre: "賽事中心",
+    matchCount: "比賽場次",
+    staff: "工作人員",
+    qrShort: "QR 碼",
+    demoData: "示範資料",
+    session: "比賽時段",
+    galleryEmpty: "目前沒有活動照片",
+
     appTitle: "TAA 網球團體賽",
     liveScores: "即時比分",
     standings: "團體戰績",
@@ -151,6 +159,14 @@ const dictionaries = {
     errUploadFailed: "上傳失敗，請再試一次",
   },
   en: {
+    matchCentre: "Match centre",
+    matchCount: "Matches",
+    staff: "Staff",
+    qrShort: "QR codes",
+    demoData: "Demo data",
+    session: "Playing session",
+    galleryEmpty: "No event photos yet",
+
     appTitle: "TAA Tennis Team Tournament",
     liveScores: "Live Scores",
     standings: "Team Standings",
@@ -316,6 +332,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const saved = window.localStorage.getItem("taa-lang");
     if (saved === "zh" || saved === "en") setLangState(saved);
   }, []);
+
+  useEffect(() => { document.documentElement.lang = lang === "zh" ? "zh-TW" : "en"; }, [lang]);
 
   const setLang = (next: Lang) => {
     setLangState(next);

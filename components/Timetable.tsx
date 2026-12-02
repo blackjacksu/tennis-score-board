@@ -25,18 +25,18 @@ export default function Timetable({
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">
+      <h2 className="sr-only">
         {t("timetable")}
       </h2>
 
-      <ol className="space-y-2">
+      <ol className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {slots.map((slot) => (
           <li
             key={slot.index}
-            className="flex flex-col gap-2 rounded-lg border border-slate-100 bg-slate-50/60 p-2 sm:flex-row sm:gap-3"
+            className="rounded-lg border border-slate-200 p-4"
           >
             {/* Time block */}
-            <div className="flex shrink-0 items-baseline gap-2 sm:w-32 sm:flex-col sm:items-start sm:gap-0.5">
+            <div className="mb-2 flex items-baseline gap-2 border-b border-slate-200 pb-2">
               <span className="text-base font-black tabular-nums text-slate-900">
                 {formatClock(slot.startMinutes)}
               </span>
@@ -52,7 +52,7 @@ export default function Timetable({
                   {t("allCourts", { n: PARALLEL_MATCHES })}
                 </div>
               )}
-              <ul className="space-y-0.5">
+              <ul className="space-y-2">
                 {slot.matches.map(({ match, court }) => (
                   <SlotRow
                     key={match.id}

@@ -20,7 +20,7 @@ export default function ResultsSidebar({
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">
-          {t("finalResult")}
+          {allDone ? t("finalResult") : t("standings")}
         </h2>
         <span
           className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
@@ -29,11 +29,11 @@ export default function ResultsSidebar({
               : "bg-red-100 text-red-600"
           }`}
         >
-          {allDone ? t("completed") : t("live")}
+          {allDone ? t("completed") : matches.some(m => m.status === "in_progress") ? t("live") : t("scheduled")}
         </span>
       </div>
 
-      <ol className="grid gap-2 sm:grid-cols-3">
+      <ol className="grid gap-2">
         {ranked.map((row, i) => {
           const isChamp = champion?.team.id === row.team.id;
           const isTiedLeader = needsOnePoint && tiedLeaders.includes(row);
@@ -83,10 +83,10 @@ export default function ResultsSidebar({
       )}
 
       <div className="mt-3 space-y-1 text-center">
-        <p className="text-[11px] text-slate-400">
+        <p className="text-xs text-slate-400">
           {t("matchesFinal", { n: completed, total })}
         </p>
-        <p className="text-[10px] text-slate-400">{t("tiebreakRule")}</p>
+        <p className="text-xs text-slate-400">{t("tiebreakRule")}</p>
       </div>
     </section>
   );
@@ -97,7 +97,7 @@ function Stat({ value, label }: { value: number; label: string }) {
   return (
     <div className="shrink-0 text-right">
       <div className="text-2xl font-bold leading-none tabular-nums">{value}</div>
-      <div className="text-[10px] uppercase tracking-wide text-slate-400">
+      <div className="text-xs uppercase tracking-wide text-slate-400">
         {label}
       </div>
     </div>
@@ -126,7 +126,7 @@ function TieRecordStat({
         <span className="text-slate-300">-</span>
         {drawn}
       </div>
-      <div className="text-[10px] uppercase tracking-wide text-slate-400">
+      <div className="text-xs uppercase tracking-wide text-slate-400">
         {label}
       </div>
     </div>

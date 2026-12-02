@@ -62,7 +62,7 @@ export default function CourtView({
 
       {/* One horizontal row; scrolls on narrow screens. */}
       <div className="overflow-x-auto pb-3">
-        <div className="flex items-stretch gap-3">
+        <div className="venue-plan">
           {courtEls.slice(0, 3)}
           <SpectatorStand />
           {courtEls.slice(3)}
@@ -91,7 +91,7 @@ function Court({
   const live = !!match;
 
   return (
-    <div className="flex w-64 shrink-0 flex-col">
+    <div className="flex min-w-0 flex-col">
       {/* Court label + status */}
       <div className="mb-1.5 flex items-center justify-between px-0.5">
         <div className="flex items-baseline gap-1.5">
@@ -331,7 +331,7 @@ function SpectatorStand() {
   const { t } = useI18n();
   const rows = [6, 6, 5, 5, 4]; // tiers, widest nearest the courts
   return (
-    <div className="flex w-28 shrink-0 flex-col">
+    <div className="flex min-w-0 flex-col">
       <div className="mb-1.5 px-0.5 text-center text-[11px] font-semibold text-slate-400">
         &nbsp;
       </div>

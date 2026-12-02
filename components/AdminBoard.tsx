@@ -19,7 +19,7 @@ import {
   firstFreeCourt,
   parseCourtInput,
 } from "@/lib/court";
-import { PARALLEL_MATCHES, eventTimetable } from "@/lib/schedule";
+import { PARALLEL_MATCHES, eventTimetable, formatClock } from "@/lib/schedule";
 import TimeBlockHeader from "@/components/TimeBlockHeader";
 import type { Line, Match, MatchStatus, Team } from "@/lib/types";
 import { useTournamentData } from "@/lib/useTournamentData";
@@ -84,15 +84,15 @@ export default function AdminBoard() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-5">
+    <main className="site-frame">
       <Header subtitle={t("scoreReporting")} />
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-4">
-          <Link href="/" className="text-sm text-blue-600 underline">
-            → {t("viewerBoard")}
+          <Link href="/" className="desk-link">
+            {t("viewerBoard")}
           </Link>
-          <Link href="/admin/photos" className="text-sm text-blue-600 underline">
-            → {t("managePhotos")}
+          <Link href="/admin/photos" className="desk-link">
+            {t("managePhotos")}
           </Link>
         </div>
         <ResetControl onResetDemo={resetDemoRows} />
@@ -112,9 +112,12 @@ export default function AdminBoard() {
         <p className="p-8 text-center text-slate-400">{t("loading")}</p>
       )}
 
+      <nav className="team-nav" aria-label={t("session")}>
+        {timetable.map(slot => <a className="desk-link" key={slot.index} href={`#session-${slot.index}`}>{formatClock(slot.startMinutes)}</a>)}
+      </nav>
       <div className="space-y-6">
         {timetable.map((slot) => (
-          <section key={slot.index}>
+          <section key={slot.index} id={`session-${slot.index}`}>
             <TimeBlockHeader
               startMinutes={slot.startMinutes}
               endMinutes={slot.endMinutes}

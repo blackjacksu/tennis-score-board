@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import type { Line, Match, Team, TeamRoster } from "@/lib/types";
 
@@ -33,6 +34,7 @@ export default function TeamsView({
   lineById: Map<number, Line>;
 }) {
   const { t, teamName } = useI18n();
+  const [selectedId, selectTeam] = useState<number | null>(null);
   const rosterByTeam = new Map(roster.map((r) => [r.teamId, r]));
 
   const viewTeams: ViewTeam[] = teams.map((team) => {
@@ -81,9 +83,14 @@ export default function TeamsView({
     return { team, captainName: null, total: null, pairs };
   });
 
+  const activeId = teams.find(team => team.id === selectedId)?.id ?? teams[0]?.id;
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {viewTeams.map((vt) => (
+    <div>
+      <nav className="team-nav" aria-label={t("roster")}>
+        {teams.map(team => <button key={team.id} aria-pressed={team.id === activeId}
+          onClick={() => selectTeam(team.id)}>{teamName(team)}</button>)}
+      </nav>
+      {viewTeams.filter(vt => vt.team.id === activeId).map((vt) => (
         <section
           key={vt.team.id}
           className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
@@ -127,9 +134,9 @@ export default function TeamsView({
           )}
 
           {/* Doubles pairs, partners shown together */}
-          <ul className="divide-y divide-slate-100">
+          <ul className="grid sm:grid-cols-2 lg:grid-cols-3">
             {vt.pairs.map((pair, i) => (
-              <li key={i} className="px-4 py-2.5">
+              <li key={i} className="border border-slate-100 p-4">
                 <div className="mb-1 flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
                     {pair.lineLabel}

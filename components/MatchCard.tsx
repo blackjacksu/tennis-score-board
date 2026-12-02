@@ -48,13 +48,13 @@ export default function MatchCard({
         className={`flex items-center justify-between gap-2 border-b px-3 py-1.5 ${
           liveCourt != null
             ? "border-slate-800 bg-slate-800 text-white"
-            : "border-slate-200 bg-slate-50 text-slate-400"
+            : "border-slate-200 bg-slate-50 text-slate-500"
         }`}
       >
         <span className="flex items-baseline gap-1.5">
           {court != null ? (
             <>
-              <span className="text-[10px] font-bold uppercase tracking-wider opacity-70">
+              <span className="text-xs font-bold uppercase tracking-wider opacity-70">
                 {t("court")}
               </span>
               <span className="text-lg font-black leading-none tabular-nums">
@@ -69,7 +69,7 @@ export default function MatchCard({
         </span>
         <span className="flex items-center gap-2 text-xs">
           <span
-            className={`font-semibold ${court != null ? "text-white/70" : "text-slate-400"}`}
+            className={`font-semibold ${liveCourt != null ? "text-white/80" : "text-slate-500"}`}
           >
             {line?.label ?? "—"}
           </span>
@@ -130,7 +130,7 @@ function Row({
         >
           {pair}
         </div>
-        <div className="truncate text-xs text-slate-400">{team}</div>
+        <div className="truncate text-xs text-slate-500">{team}</div>
       </div>
       <div
         className={`w-8 text-right text-2xl tabular-nums ${

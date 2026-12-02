@@ -18,8 +18,8 @@ export default function GalleryView() {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="mb-3 text-base font-bold text-slate-800">
+      <section className="min-h-48 rounded-xl border border-slate-200 bg-white p-5">
+        <h2 className="sr-only">
           {t("gallery")}{" "}
           {photos.length > 0 && (
             <span className="text-sm font-normal text-slate-400">
@@ -31,7 +31,7 @@ export default function GalleryView() {
         {loading ? (
           <p className="p-8 text-center text-sm text-slate-400">{t("loading")}</p>
         ) : photos.length === 0 ? (
-          <p className="p-8 text-center text-sm text-slate-400">{t("noPhotos")}</p>
+          <p className="p-8 text-center text-sm text-slate-400">{t("galleryEmpty")}</p>
         ) : (
           <PhotoGrid photos={photos} onOpen={setLightbox} />
         )}
@@ -60,7 +60,7 @@ export function PhotoGrid({
 }) {
   const { t } = useI18n();
   return (
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+    <ul className="photo-wall grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {photos.map((photo, i) => (
         <li key={photo.id}>
           <button

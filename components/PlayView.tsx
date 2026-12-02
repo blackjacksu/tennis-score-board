@@ -126,7 +126,7 @@ export default function PlayView() {
             : null;
 
   return (
-    <div className="space-y-4">
+    <div className="community-layout">
       {/* Composer */}
       <form
         onSubmit={submit}
@@ -194,137 +194,139 @@ export default function PlayView() {
         </div>
       </form>
 
-      {/* Matches against my own posts */}
-      {myMatches.length > 0 && (
-        <section className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 shadow-sm">
-          <h2 className="mb-3 text-base font-bold text-emerald-900">
-            🎾 {t("yourMatches", { n: myMatches.length })}
-          </h2>
-          <ul className="space-y-3">
-            {myMatches.map((m) => (
-              <li
-                key={m.theirs.id}
-                className="rounded-lg border border-emerald-200 bg-white p-3"
-              >
-                <div className="mb-1 flex items-baseline justify-between gap-2">
-                  <span className="font-semibold text-slate-800">
-                    {m.theirs.author_name}
-                  </span>
-                  <span className="text-xs font-bold text-emerald-700">
-                    {m.score}% {t("matchStrength")}
-                  </span>
-                </div>
-                <p className="mb-2 text-sm text-slate-600">
-                  &ldquo;{m.theirs.raw_text}&rdquo;
-                </p>
-                <div className="mb-2 flex flex-wrap gap-1">
-                  {m.reasons.map((r) => (
-                    <span
-                      key={r}
-                      className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800"
-                    >
-                      {t(REASON_LABELS[r])}
-                    </span>
-                  ))}
-                </div>
-                <ConnectRow from={m.mineReq} to={m.theirs} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* The board */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="mb-3 text-base font-bold text-slate-800">
-          {t("openRequests")}
-        </h2>
-
-        {loading ? (
-          <p className="p-4 text-center text-sm text-slate-400">{t("loading")}</p>
-        ) : requests.length === 0 ? (
-          <p className="p-4 text-center text-sm text-slate-400">
-            {t("noRequests")}
-          </p>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {requests.map((r) => {
-              const isMine = r.client_id === clientId;
-              const window = formatWindow(r.start_minute, r.end_minute);
-              // Does this post fit anything I've put up? Shown inline so the
-              // board itself reads as matched, not just the section above.
-              const fit = isMine
-                ? null
-                : mine
-                    .map((own) => scoreMatch(own, r))
-                    .filter((s) => s !== null)
-                    .sort((a, b) => b!.score - a!.score)[0];
-
-              return (
-                <li key={r.id} className="py-3">
-                  <div className="mb-1 flex flex-wrap items-baseline gap-2">
+      <div className="space-y-4">
+        {/* Matches against my own posts */}
+        {myMatches.length > 0 && (
+          <section className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 shadow-sm">
+            <h2 className="mb-3 text-base font-bold text-emerald-900">
+              🎾 {t("yourMatches", { n: myMatches.length })}
+            </h2>
+            <ul className="space-y-3">
+              {myMatches.map((m) => (
+                <li
+                  key={m.theirs.id}
+                  className="rounded-lg border border-emerald-200 bg-white p-3"
+                >
+                  <div className="mb-1 flex items-baseline justify-between gap-2">
                     <span className="font-semibold text-slate-800">
-                      {r.author_name}
+                      {m.theirs.author_name}
                     </span>
-                    {isMine && (
-                      <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-white">
-                        {t("you")}
-                      </span>
-                    )}
-                    {fit && (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                        {fit.score}% {t("matchStrength")}
-                      </span>
-                    )}
-                    <span className="ml-auto text-xs text-slate-400">
-                      {timeAgo(r.created_at)}
+                    <span className="text-xs font-bold text-emerald-700">
+                      {m.score}% {t("matchStrength")}
                     </span>
                   </div>
-
                   <p className="mb-2 text-sm text-slate-600">
-                    &ldquo;{r.raw_text}&rdquo;
+                    &ldquo;{m.theirs.raw_text}&rdquo;
                   </p>
-
-                  <div className="flex flex-wrap gap-1">
-                    <Chip>{r.play_date ? formatDate(r.play_date) : t("anyDay")}</Chip>
-                    <Chip>{window ?? t("anyTime")}</Chip>
-                    <Chip>{r.venue ?? r.city ?? t("anywhere")}</Chip>
-                    <Chip>
-                      {t(
-                        r.format === "singles"
-                          ? "fmtSingles"
-                          : r.format === "doubles"
-                            ? "fmtDoubles"
-                            : "fmtEither"
-                      )}
-                    </Chip>
-                    {r.ntrp != null && <Chip>NTRP {r.ntrp.toFixed(1)}</Chip>}
-                    {r.players_needed > 1 && (
-                      <Chip>{t("needsPlayers", { n: r.players_needed })}</Chip>
-                    )}
-                    {r.contact_channel !== "none" && (
-                      <Chip>
-                        {CHANNEL_ICONS[r.contact_channel]}{" "}
-                        {t(CHANNEL_LABELS[r.contact_channel])}
-                      </Chip>
-                    )}
+                  <div className="mb-2 flex flex-wrap gap-1">
+                    {m.reasons.map((r) => (
+                      <span
+                        key={r}
+                        className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800"
+                      >
+                        {t(REASON_LABELS[r])}
+                      </span>
+                    ))}
                   </div>
-
-                  {isMine && (
-                    <button
-                      type="button"
-                      onClick={() => close(r.id)}
-                      className="mt-2 text-xs font-semibold text-slate-400 underline hover:text-red-600"
-                    >
-                      {t("closePost")}
-                    </button>
-                  )}
+                  <ConnectRow from={m.mineReq} to={m.theirs} />
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+            </ul>
+          </section>
         )}
-      </section>
+
+        {/* The board */}
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 className="mb-3 text-base font-bold text-slate-800">
+            {t("openRequests")}
+          </h2>
+
+          {loading ? (
+            <p className="p-4 text-center text-sm text-slate-400">{t("loading")}</p>
+          ) : requests.length === 0 ? (
+            <p className="p-4 text-center text-sm text-slate-400">
+              {t("noRequests")}
+            </p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {requests.map((r) => {
+                const isMine = r.client_id === clientId;
+                const window = formatWindow(r.start_minute, r.end_minute);
+                // Does this post fit anything I've put up? Shown inline so the
+                // board itself reads as matched, not just the section above.
+                const fit = isMine
+                  ? null
+                  : mine
+                      .map((own) => scoreMatch(own, r))
+                      .filter((s) => s !== null)
+                      .sort((a, b) => b!.score - a!.score)[0];
+
+                return (
+                  <li key={r.id} className="py-3">
+                    <div className="mb-1 flex flex-wrap items-baseline gap-2">
+                      <span className="font-semibold text-slate-800">
+                        {r.author_name}
+                      </span>
+                      {isMine && (
+                        <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-white">
+                          {t("you")}
+                        </span>
+                      )}
+                      {fit && (
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                          {fit.score}% {t("matchStrength")}
+                        </span>
+                      )}
+                      <span className="ml-auto text-xs text-slate-400">
+                        {timeAgo(r.created_at)}
+                      </span>
+                    </div>
+
+                    <p className="mb-2 text-sm text-slate-600">
+                      &ldquo;{r.raw_text}&rdquo;
+                    </p>
+
+                    <div className="flex flex-wrap gap-1">
+                      <Chip>{r.play_date ? formatDate(r.play_date) : t("anyDay")}</Chip>
+                      <Chip>{window ?? t("anyTime")}</Chip>
+                      <Chip>{r.venue ?? r.city ?? t("anywhere")}</Chip>
+                      <Chip>
+                        {t(
+                          r.format === "singles"
+                            ? "fmtSingles"
+                            : r.format === "doubles"
+                              ? "fmtDoubles"
+                              : "fmtEither"
+                        )}
+                      </Chip>
+                      {r.ntrp != null && <Chip>NTRP {r.ntrp.toFixed(1)}</Chip>}
+                      {r.players_needed > 1 && (
+                        <Chip>{t("needsPlayers", { n: r.players_needed })}</Chip>
+                      )}
+                      {r.contact_channel !== "none" && (
+                        <Chip>
+                          {CHANNEL_ICONS[r.contact_channel]}{" "}
+                          {t(CHANNEL_LABELS[r.contact_channel])}
+                        </Chip>
+                      )}
+                    </div>
+
+                    {isMine && (
+                      <button
+                        type="button"
+                        onClick={() => close(r.id)}
+                        className="mt-2 text-xs font-semibold text-slate-400 underline hover:text-red-600"
+                      >
+                        {t("closePost")}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

@@ -30,11 +30,13 @@ export default function PinForm() {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto mt-10 max-w-xs space-y-3">
-      <label className="block text-sm font-medium text-slate-600">
+    <form onSubmit={submit} className="login-panel space-y-4">
+      <h1 className="text-3xl font-bold">{t("adminTitle")}</h1>
+      <label htmlFor="staff-pin" className="block text-sm font-medium text-slate-600">
         {t("enterPin")}
       </label>
       <input
+        id="staff-pin"
         type="password"
         inputMode="numeric"
         autoComplete="off"
@@ -47,7 +49,7 @@ export default function PinForm() {
       <button
         type="submit"
         disabled={busy || pin.length === 0}
-        className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white disabled:opacity-50"
+        className="w-full rounded-lg bg-emerald-900 py-3 font-semibold text-white disabled:opacity-50"
       >
         {t("login")}
       </button>
