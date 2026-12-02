@@ -292,3 +292,32 @@ describe("sanitizeIntent", () => {
     expect(cleaned.players_needed).toBe(1);
   });
 });
+
+describe("player-stated limits", () => {
+  it("keeps different Chinese city names distinct", () => {
+    expect(scoreMatch(intent({city:"台北"}),intent({city:"台中"}))).toBeNull();
+  });
+  const newton = {zip:"02459",center:[42.3148,-71.1920] as [number,number]};
+  const nearby = {zip:"02460",center:[42.352,-71.21] as [number,number],radius_miles:5};
+  it("honors either player's required level, including unknown opponent ratings", () => {
+    const exact = intent({ntrp:5,preferences:{partner_min:5,partner_max:5}});
+    for (const ntrp of [3.5,null]) {
+      expect(scoreMatch(exact,intent({ntrp}))).toBeNull();
+      expect(scoreMatch(intent({ntrp}),exact)).toBeNull();
+    }
+    expect(scoreMatch(exact,intent({ntrp:5}))).not.toBeNull();
+  });
+  it("checks both ZIPs before using city labels", () => {
+    const a = intent({city:"Newton",preferences:newton});
+    expect(scoreMatch(a,intent({preferences:newton}))?.reasons).toContain("sameZip");
+    expect(scoreMatch(a,intent({preferences:nearby}))?.reasons).toContain("nearbyZip");
+    expect(scoreMatch(a,intent({city:"Newton",preferences:{...nearby,radius_miles:1}}))).toBeNull();
+    expect(scoreMatch(a,intent({city:"Newton"}))).toBeNull();
+    expect(scoreMatch(a,intent({preferences:{zip:"10001"}}))).toBeNull();
+  });
+  it("recovers a leading zero ZIP and required rating from older requests", () => {
+    const a = request(1,{raw_text:"I'm a 5.0 in 02459 looking for another 5.0 player.",ntrp:5});
+    expect(findMatches(a,[request(2,{raw_text:"Available in 02459",ntrp:3.5})])).toEqual([]);
+    expect(findMatches(a,[request(3,{raw_text:"Available in 02459",ntrp:5})])).toHaveLength(1);
+  });
+});

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import PartnerActivity from "@/components/PartnerActivity";
 import { I18nProvider } from "@/lib/i18n";
 
 export const metadata: Metadata = {
@@ -20,7 +21,7 @@ export default function RootLayout({
   return (
     <html lang="zh-TW">
       <body className="min-h-screen antialiased">
-        <I18nProvider>{children}</I18nProvider>
+        <I18nProvider><PartnerActivity />{children}</I18nProvider>
       </body>
     </html>
   );

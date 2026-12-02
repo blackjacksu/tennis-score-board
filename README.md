@@ -38,7 +38,7 @@ Open http://localhost:3000 (viewer) and http://localhost:3000/admin (admin, ente
 2. On [vercel.com](https://vercel.com), **Add New → Project**, import the repo (defaults are fine).
 3. Under **Environment Variables**, add the values from `.env.local.example`:
    `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_PIN`,
-   and optionally `ANTHROPIC_API_KEY` for the Find a Game tab
+   and optionally `OPENAI_API_KEY` for the Find a Game tab
 4. Deploy. Your site is live at `https://<project>.vercel.app`.
 5. Visit `/qr` on the deployed site and print the page — one QR for spectators, one for staff.
 
@@ -50,20 +50,13 @@ Open http://localhost:3000 (viewer) and http://localhost:3000/admin (admin, ente
 
 ## Find a Game (matchmaking tab)
 
-A fourth tab on the viewer board where players post a pickup game in plain
-language — *"anyone want to play doubles Thursday 6-8pm in Boston? I'm 3.5"* —
-and get matched with everyone whose request fits.
+Players describe a game in English or Traditional Chinese and can set a playing ZIP, travel radius and partner rating limits in the form.
 
-- **Setup:** run `supabase/matchmaking.sql`, and set `ANTHROPIC_API_KEY`.
-- **Parsing:** a server action sends the text to Claude with a JSON schema and
-  gets back day, time window, town, format, and NTRP. Without an API key it
-  falls back to a keyword parser in `lib/matchmaking.ts` — less accurate, still
-  usable, and the tab works either way.
-- **Matching:** pure functions in `lib/matchmaking.ts`, covered by
-  `lib/matchmaking.test.ts`. A missing field means "flexible" and matches
-  anything; a *conflicting* field (different town, different day, singles vs
-  doubles, no overlapping hours on a shared day) excludes the pair outright
-  rather than ranking it low.
+- Apply `supabase/matchmaking.sql` and then `supabase/partner_preferences.sql`. Existing installations need only the latter migration.
+- Set the server-only `OPENAI_API_KEY` to enable structured extraction with `gpt-5.6-sol`. Override the model using `OPENAI_MATCH_MODEL`. Installations with only an Anthropic key keep their existing parser. The keyword fallback and demo mode also support explicit limits from the form.
+- Both players' rating limits must pass. A specified ZIP requires a known partner ZIP. Different ZIPs require a stated travel allowance and a distance within each specified limit. The calculation uses the representative points in the [US Census 2024 ZCTA Gazetteer](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_zcta_national.zip). Players confirm the court themselves.
+- Players may opt into recent activity after creating a request. Visible tabs refresh a signed browser session every 30 seconds. The board polls every 15 seconds for sessions seen within 90 seconds. Open requests remain available when players leave. Private verified email invitations are planned.
+
 - **Handing off to Messenger / Instagram / WhatsApp / SMS:** the app opens the
   right thread in the player's own app with the introduction written, and they
   press send. It does **not** send on their behalf — Meta and the carriers all
@@ -148,7 +141,7 @@ like moving a player can't land in one place but not another.
 | Admin PIN | `ADMIN_PIN` env var |
 | UI text / translations | `lib/i18n.tsx` |
 
-## Planned feature — online partner finder
+## Further plans for verified profiles and invitations
 
 A visitor can join Find a Game with a display name, self-reported tennis level and verified email. Joining is optional. “Available for a partner” makes the player discoverable while using the site. A separate “Email me match invitations” preference controls delivery. Players can pause discovery, close a request, unsubscribe or delete their profile.
 
@@ -158,6 +151,6 @@ A visitor can join Find a Game with a display name, self-reported tennis level a
 4. **Contact and confirm.** Show a private in-app invitation and enqueue an email for each participant who enabled alerts. Link to a signed-in accept or decline screen. Exchange contact details only after both accept sharing. Store one invitation per request pair and one notification per invitation, recipient and event. Recheck consent, request status and capacity before delivery or acceptance. Reserve remaining spots transactionally so concurrent acceptances cannot overfill a game.
 5. **Roll out on the prototype.** Start with private Postgres tables for profiles, partner requests, expiring sessions, invitations and the notification queue. Attach requests and sessions to the authenticated player. Restrict invitations to their participants and the queue to server workers. Add the bilingual form, OpenAI parser and matching flow, then connect a transactional mail sender. Test two independent accounts, multiple tabs, disconnects, duplicate sends, private email visibility, declined invitations and the last available doubles spot.
 
-The configuration template reserves server-only names for the OpenAI key and model. Live setup requires a project key, a selected Structured Outputs model available to that project, applied database migrations, and a verified mail sender. This section describes planned work.
+The prototype implements request interpretation, ZIP and rating constraints, and opt-in browser activity. Verified profiles, mutual acceptance and transactional email delivery are future work.
 
 Provider references: [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs), [Supabase email sign-in](https://supabase.com/docs/guides/auth/auth-email-passwordless), [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security), [Supabase Realtime Presence](https://supabase.com/docs/guides/realtime/presence), [Resend delivery retries](https://resend.com/docs/dashboard/emails/idempotency-keys).

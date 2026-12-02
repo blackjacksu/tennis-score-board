@@ -5,17 +5,22 @@ import { getDisplayName, setDisplayName } from "@/lib/clientId";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import {
   CONTACT_CHANNELS,
+  overlapMinutes,
   findMatches,
   formatWindow,
-  scoreMatch,
+
   type ContactChannel,
   type MatchReason,
   type PlayRequest,
 } from "@/lib/matchmaking";
+import { ACTIVITY_KEY, chooseActivity } from "./PartnerActivity";
+import { isDemoMode } from "@/lib/supabase";
 import { buildIntro, contactLink, copyIntro, shareIntro } from "@/lib/relay";
 import { usePlayRequests } from "@/lib/usePlayRequests";
 
 const REASON_LABELS: Record<MatchReason, DictKey> = {
+  sameZip: "sameZip",
+  nearbyZip: "nearbyZip",
   sameDay: "reasonSameDay",
   flexibleDay: "reasonFlexibleDay",
   timeOverlap: "reasonTimeOverlap",
@@ -53,16 +58,20 @@ function timeAgo(iso: string): string {
 
 export default function PlayView() {
   const { t, lang } = useI18n();
-  const { requests, loading, posting, clientId, post, close } = usePlayRequests();
+  const { recent, requests, loading, posting, clientId, post, close } = usePlayRequests();
 
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [channel, setChannel] = useState<ContactChannel>("none");
   const [handle, setHandle] = useState("");
+  const [onlyRecent, setOnlyRecent] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [posted, setPosted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setName(getDisplayName());
+    setVisible(localStorage.getItem(ACTIVITY_KEY) === "yes");
   }, []);
 
   const mine = useMemo(
@@ -76,6 +85,7 @@ export default function PlayView() {
     const best = new Map<number, { theirs: PlayRequest; mineReq: PlayRequest; score: number; reasons: MatchReason[] }>();
     for (const own of mine) {
       for (const m of findMatches(own, requests)) {
+        if (onlyRecent && (!m.request.presence_id || !recent.has(m.request.presence_id))) continue;
         const existing = best.get(m.request.id);
         if (!existing || m.score > existing.score) {
           best.set(m.request.id, {
@@ -88,7 +98,7 @@ export default function PlayView() {
       }
     }
     return [...best.values()].sort((a, b) => b.score - a.score);
-  }, [mine, requests]);
+  }, [mine, requests, onlyRecent, recent]);
 
   function formatDate(iso: string): string {
     return new Date(`${iso}T12:00:00Z`).toLocaleDateString(
@@ -100,7 +110,14 @@ export default function PlayView() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setPosted(false);
+    const fields = new FormData(e.currentTarget as HTMLFormElement);
+    const number = (key: string) => fields.get(key) ? Number(fields.get(key)) : undefined;
+    const limits = Object.fromEntries(Object.entries({
+      zip: fields.get("zip") || undefined, radius_miles: number("radius"), partner_min: number("min"), partner_max: number("max"),
+    }).filter(([,value]) => value !== undefined));
     const result = await post({
+      overrides: limits,
       authorName: name,
       rawText: text,
       contactChannel: channel,
@@ -110,12 +127,14 @@ export default function PlayView() {
       setError(result.error ?? "POST_FAILED");
       return;
     }
+    if (!isDemoMode) chooseActivity(visible);
+    setPosted(true);
     setDisplayName(name);
     setText("");
   }
 
   const errorKey: DictKey | null =
-    error === "NAME_REQUIRED"
+    error === "BAD_LIMITS" ? "badLimits" : error === "NAME_REQUIRED"
       ? "nameRequired"
       : error === "TEXT_REQUIRED"
         ? "textRequired"
@@ -139,6 +158,7 @@ export default function PlayView() {
 
         <div className="space-y-3">
           <input
+            aria-label={t("yourName")}
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={40}
@@ -146,6 +166,7 @@ export default function PlayView() {
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
           />
           <textarea
+            aria-label={t("postRequest")}
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={400}
@@ -154,8 +175,25 @@ export default function PlayView() {
             className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
           />
 
+          <details className="rounded-lg border border-slate-200 p-3">
+            <summary className="cursor-pointer font-semibold">{t("setLimits")}</summary>
+            <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+              <label>{t("playingZip")}<input className="limit-input" name="zip" inputMode="numeric" pattern="[0-9]{5}" maxLength={5}/></label>
+              <label>{t("radius")}<input className="limit-input" name="radius" type="number" min="0" step="any"/></label>
+              <label>{t("partnerMin")}<input className="limit-input" name="min" type="number" min="1" max="7" step="0.5"/></label>
+              <label>{t("partnerMax")}<input className="limit-input" name="max" type="number" min="1" max="7" step="0.5"/></label>
+            </div>
+            <p className="mt-2 text-xs">{t("distanceHint")}</p>
+          </details>
+          {!isDemoMode && <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={visible} onChange={e => {
+              setVisible(e.target.checked);
+              if (mine.length || !e.target.checked) chooseActivity(e.target.checked);
+            }}/>{t("shareActivity")}
+          </label>}
           <div className="flex flex-col gap-2 sm:flex-row">
             <select
+              aria-label={t("contactMethod")}
               value={channel}
               onChange={(e) => setChannel(e.target.value as ContactChannel)}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
@@ -180,6 +218,7 @@ export default function PlayView() {
           {channel !== "none" && (
             <p className="text-xs text-amber-700">⚠️ {t("handleIsPublic")}</p>
           )}
+          {posted && !errorKey && <p role="status" className="text-sm text-emerald-800">{t("requestPosted")}</p>}
           {errorKey && (
             <p className="text-xs font-semibold text-red-600">{t(errorKey)}</p>
           )}
@@ -195,6 +234,10 @@ export default function PlayView() {
       </form>
 
       <div className="space-y-4">
+        {mine.length > 0 && !isDemoMode && <label className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" checked={onlyRecent} onChange={e => setOnlyRecent(e.target.checked)}/>{t("recentOnly")}
+        </label>}
+        {mine.length > 0 && !myMatches.length && <p className="empty-panel">{t(onlyRecent ? "noRecent" : "noFits")}</p>}
         {/* Matches against my own posts */}
         {myMatches.length > 0 && (
           <section className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 shadow-sm">
@@ -212,9 +255,10 @@ export default function PlayView() {
                       {m.theirs.author_name}
                     </span>
                     <span className="text-xs font-bold text-emerald-700">
-                      {m.score}% {t("matchStrength")}
+                      {m.theirs.presence_id && recent.has(m.theirs.presence_id) ? t("recentlyActive") : ""}
                     </span>
                   </div>
+                  <SharedTime first={m.mineReq} second={m.theirs} />
                   <p className="mb-2 text-sm text-slate-600">
                     &ldquo;{m.theirs.raw_text}&rdquo;
                   </p>
@@ -252,15 +296,6 @@ export default function PlayView() {
               {requests.map((r) => {
                 const isMine = r.client_id === clientId;
                 const window = formatWindow(r.start_minute, r.end_minute);
-                // Does this post fit anything I've put up? Shown inline so the
-                // board itself reads as matched, not just the section above.
-                const fit = isMine
-                  ? null
-                  : mine
-                      .map((own) => scoreMatch(own, r))
-                      .filter((s) => s !== null)
-                      .sort((a, b) => b!.score - a!.score)[0];
-
                 return (
                   <li key={r.id} className="py-3">
                     <div className="mb-1 flex flex-wrap items-baseline gap-2">
@@ -270,11 +305,6 @@ export default function PlayView() {
                       {isMine && (
                         <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-white">
                           {t("you")}
-                        </span>
-                      )}
-                      {fit && (
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                          {fit.score}% {t("matchStrength")}
                         </span>
                       )}
                       <span className="ml-auto text-xs text-slate-400">
@@ -289,7 +319,10 @@ export default function PlayView() {
                     <div className="flex flex-wrap gap-1">
                       <Chip>{r.play_date ? formatDate(r.play_date) : t("anyDay")}</Chip>
                       <Chip>{window ?? t("anyTime")}</Chip>
-                      <Chip>{r.venue ?? r.city ?? t("anywhere")}</Chip>
+                      <Chip>{[r.venue ?? r.city, r.preferences?.zip].filter(Boolean).join(" · ") || t("anywhere")}</Chip>
+                      {r.preferences?.radius_miles != null && <Chip>{t("radius")} · {r.preferences.radius_miles}</Chip>}
+                      {r.preferences?.partner_min != null && <Chip>{t("partnerMin")} {r.preferences.partner_min}</Chip>}
+                      {r.preferences?.partner_max != null && <Chip>{t("partnerMax")} {r.preferences.partner_max}</Chip>}
                       <Chip>
                         {t(
                           r.format === "singles"
@@ -329,6 +362,14 @@ export default function PlayView() {
       </div>
     </div>
   );
+}
+
+function SharedTime({ first, second }: {first: PlayRequest; second: PlayRequest}) {
+  const { t } = useI18n();
+  const overlap = overlapMinutes(first,second);
+  if (overlap == null || overlap <= 0 || first.start_minute == null || second.start_minute == null) return null;
+  const start = Math.max(first.start_minute,second.start_minute);
+  return <p className="mb-2 text-sm font-semibold">{t("sharedHours")} · {formatWindow(start, start + overlap)}</p>;
 }
 
 function Chip({ children }: { children: React.ReactNode }) {

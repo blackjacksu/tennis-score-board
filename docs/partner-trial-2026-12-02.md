@@ -1,5 +1,21 @@
 # Find a Game trial log
 
+## Follow-up after the matching changes
+
+**The same ten requests produced five distinct suggestions.** The first trial produced eleven. All five intended pairs remained, and all six unwanted pairings between 3.5 and 5.0 players disappeared. Each player saw the same pairing as their prospective partner.
+
+| Trial question | Observed in the second run |
+|---|---|
+| Who could actually play together? | Mara–Jules, Mara–Casey, Jules–Casey, 周以晴–Robin and Maya Chen–Morgan. The morning-only, Manhattan and Sunday players had no suggestions. |
+| What happened to a strict level request? | Maya Chen and Morgan Vale each saw only the other 5.0 player. |
+| Did both languages preserve the location? | All ten stored rows retained a five-digit ZIP. The Chinese doubles request paired with Robin on the shared ZIP 02459. Casey's two pairings satisfied the five-mile limit using the representative points for 02460 and 02459. Players still need to agree on the actual court. |
+| What did a suggestion tell the player? | Mara saw 7–8 p.m. as the time she and Jules could both play, along with the reasons they fit. The phone-width check confirmed this on the suggestion card. |
+| What happened when someone left? | With recent activity selected, Jules appeared after opting in and disappeared after closing the browser and the activity window expiring. Clearing the filter brought the open request back. |
+
+The rerun used ten isolated browser identities, the real posting form, ten confirmed GPT-5.6 Sol responses and a fresh local PostgreSQL database. A separate form check rejected an inverted partner rating range. Verified email, outbound invitations and hosted Supabase Realtime delivery remain outside this trial.
+
+## Original run
+
 December 2, 2026 · 11:23–11:24 a.m. Eastern · Prototype baseline fa273c4
 
 **Ten agents submitted ten requests through the website.** All ten reached PostgreSQL after successful GPT-5.6 Sol extraction. Across 45 possible pairs, the website suggested 11 distinct pairs. Five were intended candidates and six conflicted with a stated partner rating. Every suggestion appeared for both players. These counts describe this fixture only.

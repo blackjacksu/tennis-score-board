@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { closePlayRequest, postPlayRequest } from "@/app/play/actions";
+import { consistentLimits, validOverrides, type PreferenceOverrides } from "./partnerPreferences";
 import { getClientId } from "./clientId";
 import { demoPlayRequests } from "./demoData";
 import { heuristicParse, type ContactChannel, type PlayRequest } from "./matchmaking";
@@ -15,6 +16,7 @@ export function localToday(): string {
 }
 
 export type PostDraft = {
+  overrides?: PreferenceOverrides;
   authorName: string;
   rawText: string;
   contactChannel: ContactChannel;
@@ -23,6 +25,7 @@ export type PostDraft = {
 
 export function usePlayRequests() {
   const [requests, setRequests] = useState<PlayRequest[]>([]);
+  const [recent, setRecent] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
   const [clientId, setClientId] = useState("");
@@ -56,6 +59,12 @@ export function usePlayRequests() {
       setLoading(false);
     }
     load();
+    async function activity() {
+      const {data} = await supabase.from("play_presence").select("id");
+      if (!cancelled) setRecent(new Set((data ?? []).map(row => row.id as string)));
+    }
+    activity();
+    const interval = window.setInterval(activity, 15000);
 
     const channel = supabase
       .channel("play-requests-changes")
@@ -84,6 +93,7 @@ export function usePlayRequests() {
       .subscribe();
 
     return () => {
+      clearInterval(interval);
       cancelled = true;
       supabase.removeChannel(channel);
     };
@@ -103,8 +113,17 @@ export function usePlayRequests() {
         // in the browser and keeps the request in memory. Same matching, same
         // UI — it just doesn't outlive the tab.
         if (isDemoMode || !isSupabaseConfigured) {
+          const parsed = heuristicParse(rawText, localToday());
+          const preferences = {...parsed.preferences,...draft.overrides};
+          if (!validOverrides(draft.overrides ?? {}) || !consistentLimits(preferences)) {
+            return {ok:false,error:"BAD_LIMITS"};
+          }
+          if (preferences.zip) {
+            const response = await fetch("/api/zip/" + preferences.zip);
+            if (response.ok) preferences.center = (await response.json()).center;
+          }
           const local: PlayRequest = {
-            ...heuristicParse(rawText, localToday()),
+            ...parsed, preferences,
             id: Date.now(),
             author_name: authorName,
             raw_text: rawText,
@@ -123,6 +142,7 @@ export function usePlayRequests() {
 
         const result = await postPlayRequest({
           authorName,
+          overrides: draft.overrides,
           rawText,
           contactChannel: draft.contactChannel,
           contactHandle: draft.contactHandle,
@@ -136,6 +156,8 @@ export function usePlayRequests() {
             : [result.request, ...prev]
         );
         return { ok: true };
+      } catch {
+        return {ok:false,error:"POST_FAILED"};
       } finally {
         setPosting(false);
       }
@@ -153,9 +175,9 @@ export function usePlayRequests() {
   );
 
   const openRequests = useMemo(
-    () => requests.filter((r) => r.status !== "closed"),
-    [requests]
+    () => requests.filter((r) => r.status === "open" && (!r.expires_at || Date.parse(r.expires_at) > Date.now())),
+    [requests, recent]
   );
 
-  return { requests: openRequests, loading, posting, clientId, post, close };
+  return { recent, requests: openRequests, loading, posting, clientId, post, close };
 }

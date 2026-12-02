@@ -1,3 +1,4 @@
+import { acceptsLevel, writtenPreferences, zipFit, type PartnerPreferences } from "./partnerPreferences";
 // Pickup-game matchmaking: the shared vocabulary between the composer, the
 // Claude parser, and the match list.
 //
@@ -26,6 +27,7 @@ export const CONTACT_CHANNELS: ContactChannel[] = [
 
 /** The structured shape we pull out of a free-text request. */
 export type PlayIntent = {
+  preferences?: PartnerPreferences | null;
   /** Absolute ISO date (YYYY-MM-DD), or null when the poster is flexible. */
   play_date: string | null;
   /** Minutes from local midnight, 0–1439. Null means any time that day. */
@@ -44,6 +46,8 @@ export type PlayIntent = {
 export type PlayRequestStatus = "open" | "matched" | "closed";
 
 export type PlayRequest = PlayIntent & {
+  presence_id?: string | null;
+  expires_at?: string;
   id: number;
   author_name: string;
   raw_text: string;
@@ -64,6 +68,16 @@ export type PlayRequest = PlayIntent & {
 export const PLAY_INTENT_SCHEMA = {
   type: "object",
   properties: {
+    preferences: {
+      type: "object", additionalProperties: false,
+      properties: {
+        zip: { type: ["string", "null"], description: "Explicit five-digit US playing ZIP, preserving leading zeroes." },
+        radius_miles: { type: ["number", "null"], description: "Explicit maximum travel distance in miles. Convert km if needed." },
+        partner_min: { type: ["number", "null"], description: "Lowest requested opponent NTRP. For a specific requested rating use it for both bounds. Leave null for general similarity." },
+        partner_max: { type: ["number", "null"], description: "Highest requested opponent NTRP. Never copy the author's rating unless a same-level opponent is specifically required." },
+      },
+      required: ["zip", "radius_miles", "partner_min", "partner_max"],
+    },
     play_date: {
       anyOf: [{ type: "string", format: "date" }, { type: "null" }],
       description:
@@ -106,6 +120,7 @@ export const PLAY_INTENT_SCHEMA = {
     },
   },
   required: [
+    "preferences",
     "play_date",
     "start_minute",
     "end_minute",
@@ -193,12 +208,14 @@ export function overlapMinutes(a: PlayIntent, b: PlayIntent): number | null {
 export function normalizeCity(city: string | null): string | null {
   if (!city) return null;
   const head = city.split(",")[0];
-  const cleaned = head.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const cleaned = head.normalize("NFKC").toLowerCase().replace(new RegExp("[^\\p{L}\\p{N}]+", "gu"), "");
   return cleaned === "" ? null : cleaned;
 }
 
 /** Reason codes the UI turns into localized text. */
 export type MatchReason =
+  | "sameZip"
+  | "nearbyZip"
   | "sameDay"
   | "flexibleDay"
   | "timeOverlap"
@@ -229,12 +246,21 @@ function formatsClash(a: PlayFormat, b: PlayFormat): boolean {
 export function scoreMatch(a: PlayIntent, b: PlayIntent): MatchScore | null {
   if (formatsClash(a.format, b.format)) return null;
 
+  const prefs = (intent: PlayIntent) => intent.preferences ?? writtenPreferences(
+    "raw_text" in intent && typeof intent.raw_text === "string" ? intent.raw_text : "", intent.ntrp);
+  const pa = prefs(a), pb = prefs(b);
+  if (!acceptsLevel(pa, b.ntrp) || !acceptsLevel(pb, a.ntrp)) return null;
+  const location = zipFit(pa, pb);
+  if (location === "outside") return null;
   const reasons: MatchReason[] = [];
   let score = 0;
 
   const cityA = normalizeCity(a.city);
   const cityB = normalizeCity(b.city);
-  if (cityA && cityB) {
+  if (location !== "unknown") {
+    score += 30;
+    reasons.push(location);
+  } else if (cityA && cityB) {
     if (cityA !== cityB) return null;
     score += 30;
     reasons.push("sameCity");
@@ -308,7 +334,7 @@ export function findMatches(
   for (const other of all) {
     if (other.id === target.id) continue;
     if (other.client_id === target.client_id) continue;
-    if (other.status === "closed") continue;
+    if (other.status !== "open" || target.status !== "open") continue;
     const scored = scoreMatch(target, other);
     if (!scored || scored.score < MATCH_THRESHOLD) continue;
     out.push({ ...scored, request: other });
@@ -417,7 +443,9 @@ export function heuristicParse(raw: string, todayIso: string): PlayIntent {
     players_needed = 1;
   }
 
+  const preferences = writtenPreferences(raw, ntrp);
   return {
+    ...(Object.values(preferences).some(v => v != null) ? {preferences} : {}),
     play_date,
     start_minute,
     end_minute,
@@ -463,7 +491,14 @@ export function sanitizeIntent(value: Partial<PlayIntent>): PlayIntent {
     return out === "" ? null : out;
   };
 
+  const p = value.preferences;
+  const rating = (n: unknown) => typeof n === "number" && n >= 1 && n <= 7 ? n : null;
   return {
+    preferences: p ? {
+      zip: typeof p.zip === "string" && /^\d{5}$/.test(p.zip) ? p.zip : null,
+      radius_miles: typeof p.radius_miles === "number" && p.radius_miles >= 0 && Number.isFinite(p.radius_miles) ? p.radius_miles : null,
+      partner_min: rating(p.partner_min), partner_max: rating(p.partner_max),
+    } : null,
     play_date: date,
     start_minute: start,
     end_minute: end,

@@ -81,3 +81,4 @@ button, select { cursor: pointer; }
 .venue-plan { display: grid; grid-template-columns: repeat(3,minmax(147px,1fr)) 78px repeat(3,minmax(147px,1fr)); gap: 8px; }
 .qr-sheet { max-width: 820px; margin: auto; }
 .photo-wall li:first-child:has(+ li) { grid-column: span 2; grid-row: span 2; }
+.limit-input { display: block; width: 100%; margin-top: 4px; border: 1px solid var(--rule); border-radius: 6px; padding: 8px; }
