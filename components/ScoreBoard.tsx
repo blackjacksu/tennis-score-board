@@ -36,7 +36,7 @@ export default function ScoreBoard() {
   const { teams, matches, loading } = data;
   const view = useSyncExternalStore(subscribe, currentView, () => "scores" as const);
   const totals = [
-    [teams.length, t("roster")],
+    [teams.length, t("teamCount")],
     [matches.length, t("matchCount")],
     [matches.filter(m => m.status === "in_progress").length, t("inProgress")],
   ] as const;
@@ -45,8 +45,8 @@ export default function ScoreBoard() {
     <>
       <div className="event-banner">
         <div className="event-copy">
-          <p className="event-kicker">{t("appTitle")}</p>
-          <h1>{t("matchCentre")}</h1>
+          <p className="event-kicker">{t("appTitle")}{isDemoMode && <small>{t("demoData")}</small>}</p>
+          <h1>{t(destinations[view])}</h1>
           <dl className="event-stats">
             {totals.map(([value, label]) => (
               <div key={label}><dt>{label}</dt><dd>{loading ? "–" : value}</dd></div>
@@ -60,10 +60,6 @@ export default function ScoreBoard() {
           <a key={key} href={`#${key}`} aria-current={view === key ? "page" : undefined}>{t(label)}</a>
         ))}
       </nav>
-      <div className="section-title">
-        <h2>{t(destinations[view])}</h2>
-        {isDemoMode && <small>{t("demoData")}</small>}
-      </div>
       {view === "play" ? <PlayView /> : view === "gallery" ? <GalleryView /> :
         loading ? <p className="empty-panel">{t("loading")}</p> :
         view === "roster" ? <TeamsView {...data} /> :

@@ -34,6 +34,9 @@ const dictionaries = {
     staff: "工作人員",
     qrShort: "QR 碼",
     demoData: "示範資料",
+    teamCount: "隊",
+    prevSlot: "上一時段",
+    nextSlot: "下一時段",
     session: "比賽時段",
     galleryEmpty: "目前沒有活動照片",
 
@@ -200,6 +203,9 @@ const dictionaries = {
     staff: "Staff",
     qrShort: "QR codes",
     demoData: "Demo data",
+    teamCount: "Teams",
+    prevSlot: "Previous session",
+    nextSlot: "Next session",
     session: "Playing session",
     galleryEmpty: "No event photos yet",
 
