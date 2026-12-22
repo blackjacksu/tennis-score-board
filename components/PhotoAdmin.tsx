@@ -68,7 +68,7 @@ export default function PhotoAdmin() {
         <Link href="/admin/matches" className="desk-link">
           {t("scoreReporting")}
         </Link>
-        <Link href="/" className="desk-link">
+        <Link href="/#scores" className="desk-link">
           {t("viewerBoard")}
         </Link>
       </div>

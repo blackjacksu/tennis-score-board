@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cross-platform messaging for Find a Game — feasibility</title>
+<style>
+  :root {
+    --bg: #fbfaf8;
+    --surface: #ffffff;
+    --text: #1a1a1a;
+    --muted: #5c5c5c;
+    --rule: #e2ddd5;
+    --accent: #0f766e;
+    --no-bg: #fdf2f2;
+    --no-border: #e8b4b4;
+    --no-text: #8f2020;
+    --yes-bg: #f0f9f4;
+    --yes-border: #a7ceb6;
+    --yes-text: #14603a;
+    --code-bg: #f2efe9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16171a;
+      --surface: #1e2024;
+      --text: #ececec;
+      --muted: #a2a2a2;
+      --rule: #33363c;
+      --accent: #5eead4;
+      --no-bg: #2a1c1c;
+      --no-border: #6b3232;
+      --no-text: #f0a5a5;
+      --yes-bg: #16271f;
+      --yes-border: #2f5c46;
+      --yes-text: #86e0b0;
+      --code-bg: #26282d;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16171a; --surface: #1e2024; --text: #ececec; --muted: #a2a2a2;
+    --rule: #33363c; --accent: #5eead4;
+    --no-bg: #2a1c1c; --no-border: #6b3232; --no-text: #f0a5a5;
+    --yes-bg: #16271f; --yes-border: #2f5c46; --yes-text: #86e0b0;
+    --code-bg: #26282d;
+  }
+  :root[data-theme="light"] {
+    --bg: #fbfaf8; --surface: #ffffff; --text: #1a1a1a; --muted: #5c5c5c;
+    --rule: #e2ddd5; --accent: #0f766e;
+    --no-bg: #fdf2f2; --no-border: #e8b4b4; --no-text: #8f2020;
+    --yes-bg: #f0f9f4; --yes-border: #a7ceb6; --yes-text: #14603a;
+    --code-bg: #f2efe9;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+
+  header { border-bottom: 2px solid var(--rule); padding-bottom: 1.25rem; margin-bottom: 2rem; }
+  .kicker {
+    font-size: .75rem; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--accent); font-weight: 700; margin: 0 0 .5rem;
+  }
+  h1 { font-size: 1.85rem; line-height: 1.2; margin: 0 0 .6rem; letter-spacing: -.02em; }
+  .stamp { font-size: .82rem; color: var(--muted); margin: 0; }
+
+  h2 {
+    font-size: 1.15rem; margin: 2.5rem 0 .75rem; letter-spacing: -.01em;
+    padding-bottom: .35rem; border-bottom: 1px solid var(--rule);
+  }
+  h3 { font-size: .98rem; margin: 1.75rem 0 .5rem; }
+  p { margin: 0 0 1rem; }
+  ul { margin: 0 0 1rem; padding-left: 1.3rem; }
+  li { margin-bottom: .4rem; }
+  a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  strong { font-weight: 650; }
+  code {
+    background: var(--code-bg); padding: .12em .38em; border-radius: 4px;
+    font: .875em ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .verdict {
+    background: var(--no-bg); border: 1px solid var(--no-border);
+    border-left: 4px solid var(--no-text);
+    border-radius: 8px; padding: 1.1rem 1.25rem; margin: 0 0 2rem;
+  }
+  .verdict p { margin: 0; }
+  .verdict .label {
+    display: block; font-size: .72rem; letter-spacing: .09em; text-transform: uppercase;
+    font-weight: 700; color: var(--no-text); margin-bottom: .4rem;
+  }
+
+  .rec {
+    background: var(--yes-bg); border: 1px solid var(--yes-border);
+    border-left: 4px solid var(--yes-text);
+    border-radius: 8px; padding: 1.1rem 1.25rem; margin: 1.25rem 0 0;
+  }
+  .rec .label {
+    display: block; font-size: .72rem; letter-spacing: .09em; text-transform: uppercase;
+    font-weight: 700; color: var(--yes-text); margin-bottom: .4rem;
+  }
+  .rec p:last-child { margin-bottom: 0; }
+
+  .scroll { overflow-x: auto; margin: 0 0 1.25rem; -webkit-overflow-scrolling: touch; }
+  table {
+    border-collapse: collapse; width: 100%; min-width: 30rem;
+    background: var(--surface); font-size: .92rem;
+    border: 1px solid var(--rule); border-radius: 8px;
+  }
+  caption {
+    caption-side: top; text-align: left; font-size: .82rem;
+    color: var(--muted); padding-bottom: .5rem;
+  }
+  th, td { padding: .6rem .75rem; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-size: .75rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  tbody tr:last-child td { border-bottom: none; }
+  .yes { color: var(--yes-text); font-weight: 650; white-space: nowrap; }
+  .no  { color: var(--no-text);  font-weight: 650; white-space: nowrap; }
+
+  .note {
+    font-size: .9rem; color: var(--muted); border-left: 3px solid var(--rule);
+    padding: .1rem 0 .1rem 1rem; margin: 1.25rem 0;
+  }
+  footer {
+    margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--rule);
+    font-size: .88rem; color: var(--muted);
+  }
+  footer ol { padding-left: 1.3rem; margin: .5rem 0 0; }
+  footer li { margin-bottom: .35rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="kicker">TAA Tennis · Find a Game</p>
+  <h1>Routing play requests across Messenger, Instagram, SMS, iMessage&nbsp;and WhatsApp</h1>
+  <p class="stamp">Feasibility evaluation · 29 July 2026 · policy verified against vendor sources on this date</p>
+</header>
+
+<div class="verdict">
+  <span class="label">Verdict</span>
+  <p><strong>Not buildable as described</strong> — and the ground moved against it during 2026. An agent that
+  takes a request from one person on Messenger and delivers it to another person on Instagram, SMS, iMessage
+  or WhatsApp is blocked by two independent things. One is a hard technical wall, not a policy that can be
+  worked around with the right approach or budget.</p>
+</div>
+
+<h2>Blocker 1 — you cannot address someone you have never heard from</h2>
+
+<p>To send a Messenger message you need a <strong>PSID</strong>, a page-scoped user ID. To send an Instagram
+DM you need an <strong>IGSID</strong>. Both are minted only when <em>that person messages your page first</em>.
+There is no lookup by name, handle, email or phone number.</p>
+
+<p>So &ldquo;route this request to Bob on Instagram&rdquo; has no API call behind it. Not a restricted
+call — no endpoint exists. Bob must already have messaged you, or he is unreachable. This is the
+assumption that usually goes unexamined, and it defeats the design on its own.</p>
+
+<h2>Blocker 2 — the outbound escape hatches closed this year</h2>
+
+<p>Even for someone who <em>has</em> messaged you, the reply window is 24 hours. The mechanisms that used to
+extend it have mostly been withdrawn:</p>
+
+<div class="scroll">
+<table>
+  <caption>Messenger outbound mechanisms, as of July 2026</caption>
+  <thead>
+    <tr><th>Mechanism</th><th>Status</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Recurring Notifications</td>
+      <td><span class="no">Withdrawn</span> 10 Feb 2026 outside AU, EU, JP, KR and UK. Boston is not covered.</td>
+    </tr>
+    <tr>
+      <td><code>CONFIRMED_EVENT_UPDATE</code>, <code>ACCOUNT_UPDATE</code>, <code>POST_PURCHASE_UPDATE</code></td>
+      <td><span class="no">Error 100</span> from 27 Apr 2026</td>
+    </tr>
+    <tr>
+      <td><code>HUMAN_AGENT</code> tag</td>
+      <td><span class="yes">Still works</span> — 7 days, but requires a real human agent, not a bot</td>
+    </tr>
+    <tr>
+      <td>Meta Marketing Messages</td>
+      <td>Replaced Recurring Notifications on 7 Jan 2026 — marketing-shaped and paid, not peer routing</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p class="note">A year ago Recurring Notifications was the honest answer for &ldquo;notify me when there is a
+game.&rdquo; As of five months ago it is no longer available in this region.</p>
+
+<h2>iMessage — closed at any price</h2>
+
+<p>Apple Messages for Business exists, but it is customer-service infrastructure rather than a messaging API:</p>
+
+<ul>
+  <li>Access is only through an <strong>Apple-approved Messaging Service Provider</strong> (Sinch, LivePerson, Quiq, Zendesk and similar). There is no direct API.</li>
+  <li>The provider must demonstrate intent detection and <strong>routing to a human support team</strong>.</li>
+  <li><strong>Escalation to a human agent is mandatory.</strong></li>
+  <li><strong>Only customers may start a conversation.</strong> If the person deletes the thread, you cannot contact them until they message again.</li>
+</ul>
+
+<p>A club matchmaking bot does not fit the product shape, and even with approval it could not initiate.
+Blue-bubble routing is not legitimately buildable. The Mac-server workarounds that circulate
+(Sendblue, LoopMessage, AppleScript driving Messages.app) do exist and do get numbers banned — not
+something to put a club's reputation behind.</p>
+
+<h2>What can actually be built</h2>
+
+<p>The workable reframing is <strong>hub-and-spoke with opt-in</strong> rather than routing between
+platforms. Each player registers once and chooses where they want to be reached.</p>
+
+<div class="scroll">
+<table>
+  <caption>Can the system proactively notify a second player on this channel?</caption>
+  <thead>
+    <tr><th>Channel</th><th>Notify?</th><th>What it takes</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>SMS</td>
+      <td class="yes">Yes</td>
+      <td>10DLC brand and campaign registration (1–3 weeks), explicit TCPA opt-in, about $0.008 per message plus ~$15/month</td>
+    </tr>
+    <tr>
+      <td>WhatsApp</td>
+      <td class="yes">Yes</td>
+      <td>Approved message templates plus Meta Business verification — needs a registered entity with a verifiable address and website</td>
+    </tr>
+    <tr>
+      <td>Messenger / Instagram</td>
+      <td class="no">No</td>
+      <td>Inbound only. Useful as &ldquo;DM the bot to see open games&rdquo;, not as a notification channel</td>
+    </tr>
+    <tr>
+      <td>iMessage</td>
+      <td class="no">No</td>
+      <td>—</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>SMS is the only channel that both legally and technically supports &ldquo;tell the other player a match
+was found.&rdquo; In the United States it also reaches essentially everyone.</p>
+
+<h2>Cost of the SMS-only version</h2>
+
+<div class="scroll">
+<table>
+  <thead>
+    <tr><th>Item</th><th>Estimate</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Notification layer on top of what is already built</td><td>1–2 weeks</td></tr>
+    <tr><td>The agent itself</td><td>~2 days — parsing and matching already exist in <code>lib/matchmaking.ts</code></td></tr>
+    <tr><td>10DLC registration</td><td>1–3 weeks calendar, mostly waiting</td></tr>
+    <tr><td>Running cost</td><td>~$15/month + $0.008/message + roughly $60/month of model spend</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Adding WhatsApp is a further 1–2 weeks and is gated on business verification. Adding Messenger and
+Instagram inbound is a further 2–3 weeks plus App Review, and buys no notification ability at all.</p>
+
+<div class="rec">
+  <span class="label">Recommendation</span>
+  <p><strong>Build SMS opt-in notifications and skip the rest.</strong> Concretely: an optional phone field
+  with a genuine opt-in checkbox on the Find a Game composer, and a text to both players when the matcher
+  finds a fit. That is the whole feature, and it is the only version of the idea that survives contact with
+  the platforms.</p>
+  <p>The multi-platform reach originally wanted is already shipped. The Share button hands the introduction
+  to the operating system share sheet, which lists Messenger, Instagram, WhatsApp and iMessage. A human
+  presses send — precisely the step no API will perform on your behalf.</p>
+</div>
+
+<h2>Caveat on shelf life</h2>
+
+<p>Meta changed these rules three times during 2026. The structural blockers — PSID addressing and the
+opt-in requirement — have been stable for years and are unlikely to move. The specific windows, tags and
+regional carve-outs clearly are not. Re-check the Messenger Platform changelog before committing budget.</p>
+
+<footer>
+  <strong>Sources</strong>
+  <ol>
+    <li><a href="https://www.facebook.com/business/help/1321849029608125">Recurring Notifications on Messenger will go away in 2026</a> — Meta</li>
+    <li><a href="https://www.socialmediatoday.com/news/metas-recurring-marketing-messages-api-will-end-this-week/811668/">Meta's Recurring Marketing Messages API Will End This Week</a> — Social Media Today</li>
+    <li><a href="https://community.manychat.com/product-updates/meta-s-deprecation-of-the-message-tags-feature-on-messenger-9010">Meta's deprecation of the Message Tags feature on Messenger</a> — Manychat</li>
+    <li><a href="https://developers.facebook.com/docs/messenger-platform/changelog/">Messenger Platform Changelog</a> — Meta for Developers</li>
+    <li><a href="https://register.apple.com/resources/messages/msp-onboarding/">Apple Messages for Business MSP Onboarding</a> — Apple</li>
+    <li><a href="https://register.apple.com/resources/messages/messaging-documentation/">Apple Messages for Business documentation</a> — Apple</li>
+    <li><a href="https://www.zendesk.com/service/messaging/apple-messages-for-business/">Apple Messages for Business: a full guide for 2026</a> — Zendesk</li>
+  </ol>
+</footer>
+
+</div>
+</body>
+</html>

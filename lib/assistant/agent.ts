@@ -1,0 +1,121 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import type { ChatTurn } from "./limits";
+import { ASSISTANT_SYSTEM } from "./prompt";
+import { ASSISTANT_TOOLS, runTool, type ToolDeps } from "./tools";
+
+export const ASSISTANT_MODEL = "claude-sonnet-5-6";
+/** Model calls per question. The last one may not use tools, so it must answer. */
+export const MAX_ROUNDS = 4;
+/** Covers thinking and the reply. Deliberately low: replies are a few lines. */
+const MAX_TOKENS = 2000;
+
+// The boundary, enforced here rather than left to the model: a reply only
+// reaches the visitor if a lookup in our own data found something to base it
+// on. Otherwise they get one of these.
+export const OUT_OF_SCOPE = {
+  en: "I can only answer questions about finding and reserving tennis courts around Greater Boston, finding a partner, and using this website. Try asking about a town, or see #book and #play.",
+  zh: "我只能回答大波士頓地區的球場查詢與預約、找球友，以及本網站的使用方式。你可以輸入城鎮名稱來詢問，或查看 #book 與 #play。",
+};
+export const NOT_FOUND = {
+  en: "I don't have that in my listings. You can browse every court at #book, or call that town's recreation department.",
+  zh: "我的資料中沒有這項資訊。你可以在 #book 瀏覽所有球場，或致電該城鎮的 recreation 部門詢問。",
+};
+const languageOf = (s: string) => (/\p{Script=Han}/u.test(s) ? "zh" : "en");
+
+type CreateParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
+/** The one SDK call this loop needs, so tests can stand in for the API. */
+export type CreateMessage = (
+  params: CreateParams
+) => Promise<Anthropic.Beta.BetaMessage>;
+
+export type AssistantResult = {
+  /** Null when the model declined, ran out of room, or said nothing. */
+  reply: string | null;
+  inputTokens: number;
+  outputTokens: number;
+};
+
+export async function runAssistant(
+  turns: ChatTurn[],
+  today: string,
+  create: CreateMessage,
+  deps: ToolDeps
+): Promise<AssistantResult> {
+  const messages: Anthropic.Beta.BetaMessageParam[] = turns.map((t, i) =>
+    i === turns.length - 1
+      ? {
+          role: "user",
+          content: [
+            { type: "text", text: `Today in Boston is ${today}.` },
+            { type: "text", text: t.content },
+          ],
+        }
+      : t
+  );
+
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let lookups = 0;
+  let grounded = false;
+  const lang = languageOf(turns[turns.length - 1].content);
+  const done = (reply: string | null): AssistantResult => ({
+    reply,
+    inputTokens,
+    outputTokens,
+  });
+
+  for (let round = 1; round <= MAX_ROUNDS; round++) {
+    const response = await create({
+      model: ASSISTANT_MODEL,
+      max_tokens: MAX_TOKENS,
+      // Short lookups don't need deep thinking, and this is a chat box.
+      output_config: { effort: "low" },
+      system: [
+        { type: "text", text: ASSISTANT_SYSTEM, cache_control: { type: "ephemeral" } },
+      ],
+      tools: ASSISTANT_TOOLS,
+      tool_choice: { type: round === MAX_ROUNDS ? "none" : "auto" },
+      messages,
+      // If a safety classifier declines a harmless question, the API retries it
+      // on another Claude model instead of leaving the visitor with nothing.
+      // Haiku models don't support this; remove both lines if switching to one.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+    });
+
+    const u = response.usage;
+    inputTokens +=
+      u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+    outputTokens += u.output_tokens;
+
+    if (response.stop_reason === "end_turn") {
+      if (!grounded) return done((lookups ? NOT_FOUND : OUT_OF_SCOPE)[lang]);
+      const reply = response.content
+        .flatMap((b) => (b.type === "text" ? [b.text] : []))
+        .join("")
+        .trim();
+      return done(reply || null);
+    }
+    // Any other stop can leave a half-written tool call behind; never run it.
+    if (response.stop_reason !== "tool_use") return done(null);
+
+    const calls = response.content.flatMap((b) => (b.type === "tool_use" ? [b] : []));
+    const outcomes = await Promise.all(calls.map((c) => runTool(c.name, c.input, deps)));
+    // A failed lookup is our outage, not an off-topic question.
+    if (outcomes.every((o) => o.isError)) return done(null);
+    lookups += calls.length;
+    grounded ||= outcomes.some((o) => o.found);
+
+    messages.push({ role: "assistant", content: response.content });
+    messages.push({
+      role: "user",
+      content: outcomes.map((out, i) => ({
+        type: "tool_result" as const,
+        tool_use_id: calls[i].id,
+        content: out.content,
+        is_error: out.isError,
+      })),
+    });
+  }
+  return done(null);
+}

@@ -73,7 +73,8 @@ function qrRuns(value) {
   return { runs, grid };
 }
 
-const url = BASE_URL.replace(/\/+$/, "");
+// Spectators want the scores; the bare address opens Book a Court.
+const url = `${BASE_URL.replace(/\/+$/, "")}/#scores`;
 const { runs, grid } = qrRuns(url);
 
 const { doc, font: F } = await createDoc();

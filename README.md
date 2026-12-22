@@ -1,8 +1,15 @@
-# TAA Tennis Tournament Score Tracker
+# TAA Tennis
+
+Tennis resources for Greater Boston: a directory of courts you can reserve, partner matching, and a chat assistant (off until you add a Claude API key), alongside the TAA tournament score tracker described below.
+
+- **Book a Court** (`/`, `/#book`): listings live in `lib/courtResources.ts`. Update `CHECKED_ON` when you recheck them, and set `confirmed: true` only for facts read on the operator's own page.
+- **Tennis assistant**: to switch it on, run `supabase/assistant.sql`, then set `ANTHROPIC_API_KEY`. Design, scope and limits are in [docs/assistant-architecture.md](docs/assistant-architecture.md).
+
+## Tournament score tracker
 
 Live-score website for a 3-team doubles tournament (Team A / B / C, 8 doubles lines per team, round-robin ties). Spectators scan a QR code and watch scores update in real time; tournament staff unlock admin mode with a PIN to report scores.
 
-- **Viewer mode** (`/`) — live match scores + team standings, updates in real time, no login
+- **Viewer mode** (`/#scores`) — live match scores + team standings, updates in real time, no login
 - **Admin mode** (`/admin`) — PIN-protected score reporting
 - **QR codes** (`/qr`) — print-ready QR codes for both modes
 - Bilingual UI: 繁體中文 / English

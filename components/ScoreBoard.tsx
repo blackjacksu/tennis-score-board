@@ -4,6 +4,9 @@ import { useSyncExternalStore } from "react";
 import { useI18n } from "@/lib/i18n";
 import { isDemoMode } from "@/lib/supabase";
 import { useTournamentData } from "@/lib/useTournamentData";
+import { COURT_RESOURCES, filterCourts } from "@/lib/courtResources";
+import ChatBox from "./ChatBox";
+import CourtDirectory from "./CourtDirectory";
 import CourtView from "./CourtView";
 import GalleryView from "./GalleryView";
 import PlayView from "./PlayView";
@@ -12,17 +15,27 @@ import TeamsView from "./TeamsView";
 import Timetable from "./Timetable";
 
 const destinations = {
+  book: "bookCourt",
+  play: "findGame",
   scores: "liveScores",
   schedule: "timetable",
   courts: "courtMap",
   roster: "roster",
-  play: "findGame",
   gallery: "gallery",
 } as const;
 
+/** What visitors see at the bare address. */
+const HOME = "book" as const satisfies keyof typeof destinations;
+
+const infoTotals = [
+  [COURT_RESOURCES.length, "statPlaces"],
+  [new Set(COURT_RESOURCES.map((c) => c.town).filter(Boolean)).size, "statTowns"],
+  [filterCourts({ openToAnyone: true }).length, "statAnyone"],
+] as const;
+
 function currentView() {
   const key = window.location.hash.slice(1);
-  return Object.hasOwn(destinations, key) ? key as keyof typeof destinations : "scores";
+  return Object.hasOwn(destinations, key) ? key as keyof typeof destinations : HOME;
 }
 
 function subscribe(callback: () => void) {
@@ -34,8 +47,10 @@ export default function ScoreBoard() {
   const { t } = useI18n();
   const data = useTournamentData();
   const { teams, matches, loading } = data;
-  const view = useSyncExternalStore(subscribe, currentView, () => "scores" as const);
-  const totals = [
+  const view = useSyncExternalStore(subscribe, currentView, () => HOME);
+  // Courts and partners are year-round; everything else is the tournament.
+  const info = view === "book" || view === "play";
+  const totals = info ? infoTotals.map(([n, key]) => [n, t(key)] as const) : [
     [teams.length, t("roster")],
     [matches.length, t("matchCount")],
     [matches.filter(m => m.status === "in_progress").length, t("inProgress")],
@@ -45,31 +60,32 @@ export default function ScoreBoard() {
     <>
       <div className="event-banner">
         <div className="event-copy">
-          <p className="event-kicker">{t("appTitle")}</p>
-          <h1>{t("matchCentre")}</h1>
+          <p className="event-kicker">{t(info ? "siteName" : "appTitle")}</p>
+          <h1>{t(info ? "infoTitle" : "matchCentre")}</h1>
           <dl className="event-stats">
             {totals.map(([value, label]) => (
-              <div key={label}><dt>{label}</dt><dd>{loading ? "–" : value}</dd></div>
+              <div key={label}><dt>{label}</dt><dd>{loading && !info ? "–" : value}</dd></div>
             ))}
           </dl>
         </div>
         <div className="court-art" aria-hidden="true"><i /><b /></div>
       </div>
-      <nav className="view-nav" aria-label={t("matchCentre")}>
+      <nav className="view-nav" aria-label={t("siteName")}>
         {Object.entries(destinations).map(([key, label]) => (
           <a key={key} href={`#${key}`} aria-current={view === key ? "page" : undefined}>{t(label)}</a>
         ))}
       </nav>
       <div className="section-title">
         <h2>{t(destinations[view])}</h2>
-        {isDemoMode && <small>{t("demoData")}</small>}
+        {isDemoMode && view !== "book" && <small>{t("demoData")}</small>}
       </div>
-      {view === "play" ? <PlayView /> : view === "gallery" ? <GalleryView /> :
+      {view === "book" ? <CourtDirectory /> : view === "play" ? <PlayView /> : view === "gallery" ? <GalleryView /> :
         loading ? <p className="empty-panel">{t("loading")}</p> :
         view === "roster" ? <TeamsView {...data} /> :
         view === "courts" ? <CourtView {...data} /> :
         !matches.length ? <p className="empty-panel">{t("noMatches")}</p> :
         view === "schedule" ? <Timetable {...data} /> : <ScoresView {...data} />}
+      <ChatBox />
     </>
   );
 }

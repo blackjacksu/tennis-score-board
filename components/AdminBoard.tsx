@@ -88,7 +88,7 @@ export default function AdminBoard() {
       <Header subtitle={t("scoreReporting")} />
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-4">
-          <Link href="/" className="desk-link">
+          <Link href="/#scores" className="desk-link">
             {t("viewerBoard")}
           </Link>
           <Link href="/admin/photos" className="desk-link">

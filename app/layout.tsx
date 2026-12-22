@@ -4,8 +4,8 @@ import PartnerActivity from "@/components/PartnerActivity";
 import { I18nProvider } from "@/lib/i18n";
 
 export const metadata: Metadata = {
-  title: "TAA 網球團體賽 | TAA Tennis Team Tournament",
-  description: "Live scores for the TAA tennis team tournament",
+  title: "TAA 網球 | TAA Tennis",
+  description: "Tennis court reservations and partner matching around Greater Boston, plus TAA tournament scores",
 };
 
 export const viewport: Viewport = {

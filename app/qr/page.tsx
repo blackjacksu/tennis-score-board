@@ -27,7 +27,7 @@ export default function QrPage() {
       </button>
 
       <div className="qr-sheet grid gap-4 sm:grid-cols-2">
-        <QrBlock title={t("qrViewer")} url={origin} />
+        <QrBlock title={t("qrViewer")} url={`${origin}/#scores`} />
         <QrBlock title={t("qrAdmin")} url={`${origin}/admin`} />
       </div>
     </main>
