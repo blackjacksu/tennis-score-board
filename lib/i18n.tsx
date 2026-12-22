@@ -13,7 +13,6 @@ const dictionaries = {
   zh: {
     bookCourt: "預約球場",
     siteName: "TAA 網球",
-    infoTitle: "大波士頓網球資訊",
     statPlaces: "筆資訊",
     statTowns: "城鎮",
     statAnyone: "任何人可預約",
@@ -73,11 +72,13 @@ const dictionaries = {
     requestPosted: "已發布。請在下方確認時間、地點與程度。",
     badLimits: "請檢查程度範圍，並在限制距離時填寫五位數郵遞區號。",
 
-    matchCentre: "賽事中心",
     matchCount: "比賽場次",
     staff: "工作人員",
     qrShort: "QR 碼",
     demoData: "示範資料",
+    teamCount: "隊",
+    prevSlot: "上一時段",
+    nextSlot: "下一時段",
     session: "比賽時段",
     galleryEmpty: "目前沒有活動照片",
 
@@ -223,7 +224,6 @@ const dictionaries = {
   en: {
     bookCourt: "Book a Court",
     siteName: "TAA Tennis",
-    infoTitle: "Tennis around Boston",
     statPlaces: "Listings",
     statTowns: "Towns",
     statAnyone: "Bookable by anyone",
@@ -283,11 +283,13 @@ const dictionaries = {
     requestPosted: "Request posted. Check the time, location and levels on your request card.",
     badLimits: "Check the level range and include a five-digit playing ZIP when setting a radius.",
 
-    matchCentre: "Match centre",
     matchCount: "Matches",
     staff: "Staff",
     qrShort: "QR codes",
     demoData: "Demo data",
+    teamCount: "Teams",
+    prevSlot: "Previous session",
+    nextSlot: "Next session",
     session: "Playing session",
     galleryEmpty: "No event photos yet",
 
