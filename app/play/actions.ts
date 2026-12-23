@@ -4,6 +4,9 @@ import { partnerSession } from "@/lib/partnerPresence";
 import { zipCenter } from "@/lib/zipCenter";
 import { writtenPreferences, validOverrides, consistentLimits, type PreferenceOverrides } from "@/lib/partnerPreferences";
 import Anthropic from "@anthropic-ai/sdk";
+import { headers } from "next/headers";
+import { looksLikeInjection } from "@/lib/assistant/guard";
+import { recordTokens, reserveForPost } from "@/lib/assistant/ledger";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import {
@@ -73,9 +76,9 @@ const VALID_CHANNELS: ContactChannel[] = [
  */
 async function parseWithClaude(
   rawText: string,
-  todayIso: string
+  todayIso: string,
+  usageId: number | null
 ): Promise<PlayIntent | null> {
-  if (!process.env.ANTHROPIC_API_KEY) return null;
 
   try {
     const client = new Anthropic();
@@ -104,6 +107,13 @@ async function parseWithClaude(
         },
       ],
     });
+
+    const u = response.usage;
+    await recordTokens(
+      usageId,
+      u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+      u.output_tokens
+    );
 
     // A refusal or a truncated response leaves nothing parseable behind.
     if (response.stop_reason === "refusal") return null;
@@ -190,8 +200,17 @@ export async function postPlayRequest(input: PostInput): Promise<PostResult> {
     .gt("created_at", since);
   if ((count ?? 0) >= 3) return { ok: false, error: "TOO_FAST" };
 
+  // AI reading shares the assistant's limits and blocks. Past them the post
+  // still goes up, read by the keyword parser.
+  const ai =
+    process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY
+      ? await reserveForPost(await headers(), looksLikeInjection(rawText))
+      : null;
   const intent =
-    (process.env.OPENAI_API_KEY ? await parseWithOpenAI(rawText, input.todayIso) : await parseWithClaude(rawText, input.todayIso)) ??
+    (ai &&
+      (process.env.OPENAI_API_KEY
+        ? await parseWithOpenAI(rawText, input.todayIso)
+        : await parseWithClaude(rawText, input.todayIso, ai.id))) ||
     heuristicParse(rawText, input.todayIso);
 
   const written = writtenPreferences(rawText, intent.ntrp);

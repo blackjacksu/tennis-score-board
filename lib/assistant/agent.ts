@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { unsafeReply } from "./guard";
 import type { ChatTurn } from "./limits";
 import { ASSISTANT_SYSTEM } from "./prompt";
 import { ASSISTANT_TOOLS, runTool, type ToolDeps } from "./tools";
@@ -20,7 +21,11 @@ export const NOT_FOUND = {
   en: "I don't have that in my listings. You can browse every court at #book, or call that town's recreation department.",
   zh: "我的資料中沒有這項資訊。你可以在 #book 瀏覽所有球場，或致電該城鎮的 recreation 部門詢問。",
 };
-const languageOf = (s: string) => (/\p{Script=Han}/u.test(s) ? "zh" : "en");
+export const LOOKUP_DOWN = {
+  en: "I can't look that up right now. You can still browse courts at #book and partner requests at #play.",
+  zh: "目前無法查詢這項資訊。你仍可在 #book 瀏覽球場，或在 #play 查看找球友的需求。",
+};
+export const languageOf = (s: string) => (/\p{Script=Han}/u.test(s) ? "zh" : "en");
 
 type CreateParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
 /** The one SDK call this loop needs, so tests can stand in for the API. */
@@ -31,6 +36,8 @@ export type CreateMessage = (
 export type AssistantResult = {
   /** Null when the model declined, ran out of room, or said nothing. */
   reply: string | null;
+  /** The model answered without support from our data, so it was replaced. */
+  offTopic: boolean;
   inputTokens: number;
   outputTokens: number;
 };
@@ -58,8 +65,9 @@ export async function runAssistant(
   let lookups = 0;
   let grounded = false;
   const lang = languageOf(turns[turns.length - 1].content);
-  const done = (reply: string | null): AssistantResult => ({
+  const done = (reply: string | null, offTopic = false): AssistantResult => ({
     reply,
+    offTopic,
     inputTokens,
     outputTokens,
   });
@@ -89,11 +97,13 @@ export async function runAssistant(
     outputTokens += u.output_tokens;
 
     if (response.stop_reason === "end_turn") {
-      if (!grounded) return done((lookups ? NOT_FOUND : OUT_OF_SCOPE)[lang]);
+      if (!grounded) return lookups ? done(NOT_FOUND[lang]) : done(OUT_OF_SCOPE[lang], true);
       const reply = response.content
         .flatMap((b) => (b.type === "text" ? [b.text] : []))
         .join("")
         .trim();
+      // A lookup can succeed and the reply still carry code or an essay.
+      if (unsafeReply(reply)) return done(OUT_OF_SCOPE[lang], true);
       return done(reply || null);
     }
     // Any other stop can leave a half-written tool call behind; never run it.
@@ -102,7 +112,7 @@ export async function runAssistant(
     const calls = response.content.flatMap((b) => (b.type === "tool_use" ? [b] : []));
     const outcomes = await Promise.all(calls.map((c) => runTool(c.name, c.input, deps)));
     // A failed lookup is our outage, not an off-topic question.
-    if (outcomes.every((o) => o.isError)) return done(null);
+    if (outcomes.every((o) => o.isError)) return done(LOOKUP_DOWN[lang]);
     lookups += calls.length;
     grounded ||= outcomes.some((o) => o.found);
 

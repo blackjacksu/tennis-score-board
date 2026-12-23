@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
-import { ASSISTANT_MODEL, MAX_ROUNDS, NOT_FOUND, OUT_OF_SCOPE, runAssistant, type CreateMessage } from "./agent";
+import { ASSISTANT_MODEL, LOOKUP_DOWN, MAX_ROUNDS, NOT_FOUND, OUT_OF_SCOPE, runAssistant, type CreateMessage } from "./agent";
 import type { ChatTurn } from "./limits";
 import { ASSISTANT_SYSTEM } from "./prompt";
 
@@ -38,7 +38,7 @@ const run = (create: CreateMessage, turns = ask) =>
 describe("runAssistant", () => {
   it("throws away an answer no lookup supports, but still counts its tokens", async () => {
     const { create, sent } = script(say("The French Revolution began in 1789."));
-    expect(await run(create)).toEqual({ reply: OUT_OF_SCOPE.en, inputTokens: 110, outputTokens: 5 });
+    expect(await run(create)).toEqual({ reply: OUT_OF_SCOPE.en, offTopic: true, inputTokens: 110, outputTokens: 5 });
     expect(sent).toHaveLength(1);
     expect(sent[0].model).toBe(ASSISTANT_MODEL);
   });
@@ -57,6 +57,11 @@ describe("runAssistant", () => {
     const { create } = script(say("def reverse(s): ..."));
     const turns: ChatTurn[] = [...ask, { role: "assistant", content: "Newton South." }, { role: "user", content: "Now write Python" }];
     expect((await run(create, turns)).reply).toBe(OUT_OF_SCOPE.en);
+  });
+
+  it("withholds code even when a lookup succeeded", async () => {
+    const { create } = script(use(["a", "find_courts", { query: "Newton" }]), say("Newton South.\n```python\ns[::-1]\n```"));
+    expect(await run(create)).toMatchObject({ reply: OUT_OF_SCOPE.en, offTopic: true });
   });
 
   it("answers from the knowledge base", async () => {
@@ -87,7 +92,7 @@ describe("runAssistant", () => {
       say("Found some.")
     );
     const out = await run(create);
-    expect(out).toEqual({ reply: "Found some.", inputTokens: 220, outputTokens: 10 });
+    expect(out).toEqual({ reply: "Found some.", offTopic: false, inputTokens: 220, outputTokens: 10 });
     const [call, results] = sent[1].messages.slice(-2);
     expect(call.role).toBe("assistant");
     expect((results.content as { tool_use_id: string }[]).map((r) => r.tool_use_id)).toEqual(["a", "b"]);
@@ -108,7 +113,7 @@ describe("runAssistant", () => {
 
   it("reports an outage, not an off-topic question, when every lookup fails", async () => {
     const { create, sent } = script(use(["a", "book_court", {}]), say("Sure!"));
-    expect((await run(create)).reply).toBeNull();
+    expect(await run(create)).toMatchObject({ reply: LOOKUP_DOWN.en, offTopic: false });
     expect(sent).toHaveLength(1);
   });
 

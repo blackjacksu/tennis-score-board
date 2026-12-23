@@ -1,7 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
-import { runAssistant } from "@/lib/assistant/agent";
-import { recordTokens, reserve } from "@/lib/assistant/ledger";
+import { OUT_OF_SCOPE, languageOf, runAssistant } from "@/lib/assistant/agent";
+import { guardConfig, looksLikeInjection } from "@/lib/assistant/guard";
+import { isOurReply, recordTokens, reserve, signReply, strike } from "@/lib/assistant/ledger";
 import { parseChat } from "@/lib/assistant/limits";
 import { demoPlayRequests } from "@/lib/demoData";
 import type { PlayRequest } from "@/lib/matchmaking";
@@ -11,7 +12,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const enabled = () => !!process.env.ANTHROPIC_API_KEY;
+const enabled = () => !!process.env.ANTHROPIC_API_KEY && guardConfig().enabled;
 
 /** Lets the chat box show whether it's switched on. */
 export function GET() {
@@ -35,12 +36,24 @@ export async function POST(request: Request) {
   const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
   if (!enabled()) return fail("NOT_CONFIGURED", 503);
 
-  const turns = parseChat(await request.json().catch(() => null));
-  if (!turns) return fail("BAD_REQUEST", 400);
+  const parsed = parseChat(await request.json().catch(() => null), isOurReply);
+  if (!parsed) return fail("BAD_REQUEST", 400);
+  const question = parsed[parsed.length - 1];
+  const answer = (reply: string) => NextResponse.json({ reply, sig: signReply(reply) });
 
   try {
-    const { allowed, id } = await reserve(request);
-    if (!allowed) return fail("LIMIT", 429);
+    // Never reaches Claude, so it doesn't use up anyone's daily total either.
+    if (looksLikeInjection(question.content)) {
+      await strike(request.headers, "injection");
+      return answer(OUT_OF_SCOPE[languageOf(question.content)]);
+    }
+
+    const { status, id } = await reserve(request.headers);
+    if (status === "blocked") return fail("BLOCKED", 429);
+    if (status === "visitor_limit") await strike(request.headers, "rate_limited");
+    if (status !== "ok") return fail("LIMIT", 429);
+
+    const turns = parsed.filter((t) => t.role === "assistant" || !looksLikeInjection(t.content));
 
     const client = new Anthropic({ maxRetries: 1 });
     // One deadline for the whole answer, inside the platform's maxDuration.
@@ -59,7 +72,8 @@ export async function POST(request: Request) {
       { openRequests }
     );
     await recordTokens(id, result.inputTokens, result.outputTokens);
-    return result.reply ? NextResponse.json({ reply: result.reply }) : fail("NO_REPLY", 502);
+    if (result.offTopic) await strike(request.headers, "off_topic");
+    return result.reply ? answer(result.reply) : fail("NO_REPLY", 502);
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError) {
       console.error("assistant: ANTHROPIC_API_KEY was rejected");

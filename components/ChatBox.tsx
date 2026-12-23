@@ -5,6 +5,9 @@ import { linkParts } from "@/lib/assistant/links";
 import { MAX_MESSAGE_CHARS, type ChatTurn } from "@/lib/assistant/limits";
 import { useI18n, type DictKey } from "@/lib/i18n";
 
+/** Replies carry the server's signature so it can trust them as history. */
+type Turn = ChatTurn & { sig?: string };
+
 const STARTERS: DictKey[] = ["chatAsk1", "chatAsk2", "chatAsk3"];
 
 export default function ChatBox() {
@@ -12,7 +15,7 @@ export default function ChatBox() {
   const [open, setOpen] = useState(false);
   /** Null until the server says whether an API key is set. */
   const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DictKey | null>(null);
@@ -41,7 +44,7 @@ export default function ChatBox() {
   async function ask(question: string) {
     const content = question.trim();
     if (!content || busy || !enabled) return;
-    const next: ChatTurn[] = [...turns, { role: "user", content }];
+    const next: Turn[] = [...turns, { role: "user", content }];
     setTurns(next);
     setDraft("");
     setError(null);
@@ -55,7 +58,7 @@ export default function ChatBox() {
       });
       const data = await response.json();
       if (response.ok) {
-        setTurns([...next, { role: "assistant", content: data.reply }]);
+        setTurns([...next, { role: "assistant", content: data.reply, sig: data.sig }]);
         return;
       }
       throw new Error(data.error);
@@ -63,7 +66,8 @@ export default function ChatBox() {
       // Take the unanswered question back out so it can be edited and resent.
       setTurns(turns);
       setDraft(content);
-      setError(err instanceof Error && err.message === "LIMIT" ? "chatLimit" : "chatError");
+      const code = err instanceof Error ? err.message : "";
+      setError(code === "LIMIT" ? "chatLimit" : code === "BLOCKED" ? "chatBlocked" : "chatError");
     } finally {
       setBusy(false);
     }

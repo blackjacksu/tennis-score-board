@@ -23,6 +23,24 @@ alter table public.assistant_usage enable row level security;
 revoke all on public.assistant_usage from anon, authenticated;
 grant select, insert, update, delete on public.assistant_usage to service_role;
 
+-- One row per misuse: hammering past the limit, off-topic use, or trying to
+-- override the assistant's instructions. Enough points inside the block window
+-- stop that visitor's AI use. See lib/assistant/guard.ts for the numbers.
+create table if not exists public.assistant_strikes (
+  id bigint generated always as identity primary key,
+  visitor text not null,
+  reason text not null check (reason in ('rate_limited', 'off_topic', 'injection')),
+  points int not null check (points > 0),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists assistant_strikes_visitor_idx
+  on public.assistant_strikes (visitor, created_at desc);
+
+alter table public.assistant_strikes enable row level security;
+revoke all on public.assistant_strikes from anon, authenticated;
+grant select, insert, update, delete on public.assistant_strikes to service_role;
+
 -- RESERVED, not read by the app yet. Courts live in lib/courtResources.ts for
 -- now; move them here when staff need to edit listings without a deploy.
 create table if not exists public.court_resources (

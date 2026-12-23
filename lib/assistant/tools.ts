@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { COURT_RESOURCES, filterCourts, type CourtKind } from "../courtResources";
 import { KNOWLEDGE } from "../knowledge";
+import { placeName } from "./guard";
 import {
   formatWindow,
   sanitizeIntent,
@@ -142,7 +143,8 @@ async function findPartners(
     requests: fits.slice(0, MAX_PARTNERS).map(({ r }) => ({
       date: r.play_date ?? "flexible",
       time: formatWindow(r.start_minute, r.end_minute) ?? "flexible",
-      town: r.city?.slice(0, 60) ?? "flexible",
+      // Typed by strangers, so only a plain place name gets through.
+      town: r.city ? placeName(r.city) ?? "not stated" : "flexible",
       format: r.format,
       ntrp: r.ntrp ?? "not stated",
       players_needed: r.players_needed,

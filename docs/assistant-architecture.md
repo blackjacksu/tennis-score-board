@@ -11,7 +11,8 @@ ChatBox (browser)
 app/api/assistant/route.ts
   1. API key set?            no → 503, chat box shows "not switched on"
   2. Body valid?             lib/assistant/limits.ts   no → 400
-  3. Record it, check limits lib/assistant/ledger.ts   over → 429
+  3. Blocked? Over a limit?  lib/assistant/ledger.ts   yes → 429
+     Injection attempt?      lib/assistant/guard.ts    yes → fixed message, no Claude call
   4. Ask Claude              lib/assistant/agent.ts    at most 4 model calls
   │        ├─ find_courts    → lib/courtResources.ts
   │        ├─ find_partners  → play_requests (Supabase)
@@ -61,7 +62,7 @@ The code layer can't judge a mixed message: once a court lookup succeeds, only t
 
 | Limit | Value | Where |
 |---|---|---|
-| Questions per visitor per hour | 20 | `limits.ts` |
+| Questions per visitor per hour | 20, or `ASSISTANT_HOURLY_LIMIT` | `.env.local` / Vercel |
 | Questions per day, everyone | 300, or `ASSISTANT_DAILY_LIMIT` | `.env.local` / Vercel |
 | Message length | 500 characters | `limits.ts` |
 | History sent | last 12 turns | `limits.ts` |
@@ -79,12 +80,58 @@ from assistant_usage group by 1 order by 1 desc;
 
 `input_tokens` includes cached tokens, which cost less, so a cost worked out from it is an upper estimate.
 
+Find a Game's AI reading of posts counts toward the same limits. Past them, posts still go up, read by the keyword parser.
+
+## Abuse protection
+
+A visitor is an IP address (for IPv6, the whole /64 network), stored only as a keyed hash.
+
+| Misuse | Points | What the visitor gets |
+|---|---|---|
+| Asking past the hourly limit | 1 | "Limit reached" |
+| Off-topic question | 1 | Fixed message |
+| Trying to override the rules | 4 | Fixed message; Claude isn't called |
+
+At 10 points within 24 hours the visitor is blocked from AI use, and nothing more is spent on them. Blocks lift as points pass 24 hours. Everything else on the site keeps working for them.
+
+| Setting | Default | |
+|---|---|---|
+| `ASSISTANT_ENABLED` | on | `off` stops AI use without removing the key |
+| `ASSISTANT_HOURLY_LIMIT` | 20 | |
+| `ASSISTANT_BLOCK_POINTS` | 10 | |
+| `ASSISTANT_BLOCK_HOURS` | 24 | |
+| `ASSISTANT_ABUSE_ACTION` | block | `log` records without blocking |
+
+Changing one in Vercel needs a redeploy. **People on one Wi-Fi share an address**, so raise the hourly limit and block points, or use `log`, on tournament day.
+
+```sql
+-- Who is misusing it
+select left(visitor, 12) as visitor, reason, count(*), sum(points) as points, max(created_at) as last
+from assistant_strikes where created_at > now() - interval '7 days'
+group by visitor, reason order by points desc;
+
+-- Unblock someone
+delete from assistant_strikes where visitor like 'PASTE_THE_12_CHARACTERS%';
+```
+
+### Prompt injection
+
+No filter catches every rewording, so the design limits what a successful one could do:
+
+- Tools only read public data. There are no secrets in the prompt and nothing to book, send or delete.
+- Replies without support from a lookup are replaced, as are replies containing code, very long text or the assistant's own instructions.
+- Earlier replies are signed by the server; invented ones are dropped.
+- From players' posts, only structured fields reach the model, and the town must look like a place name.
+- Obvious attempts in English or Chinese are caught before Claude is called.
+- Only links from the site's own directory are clickable.
+
 ## Database
 
 | Table | Status |
 |---|---|
 | `play_requests` | Existing. Read by `find_partners`. |
 | `assistant_usage` | New, required. Hashed visitor, token counts, time. No message text, no public access. |
+| `assistant_strikes` | New, required. Hashed visitor, reason, points, time. No public access. |
 | `court_resources` | New, **reserved**. The app still reads `lib/courtResources.ts`; move listings here when staff need to edit them without a deploy. |
 
 Conversations are not stored; they live in the visitor's open tab. If you want transcripts later, add a private table, tell visitors, and delete old rows on a schedule.
@@ -96,7 +143,7 @@ Conversations are not stored; they live in the visitor's open tab. If you want t
 3. Put it in `.env.local` as `ANTHROPIC_API_KEY` and restart. For the live site, add it in Vercel. Never put it in chat, in code, or in a variable starting with `NEXT_PUBLIC_`.
 4. Ask each question in the scope table and compare.
 
-The same key also makes **Find a Game** read new posts with Claude, unless `OPENAI_API_KEY` is set. That use is not covered by the limits above.
+The same key also makes **Find a Game** read new posts with Claude, unless `OPENAI_API_KEY` is set. That use shares the limits and blocks above.
 
 ## Next steps, in order
 
