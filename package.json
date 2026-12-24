@@ -8,6 +8,9 @@
     "start": "next start",
     "test": "vitest run",
     "test:watch": "vitest",
+    "gen:scripts": "node scripts/gen-lesson-scripts.mjs",
+    "gen:stills": "node scripts/stills/run.mjs",
+    "gen:movies": "node scripts/stills/run.mjs --movies",
     "gen:seed": "node scripts/gen-seed.mjs",
     "gen:signin": "node scripts/print/gen-signin.mjs",
     "gen:poster": "node scripts/print/gen-poster.mjs",
@@ -20,7 +23,8 @@
     "next": "^15.5.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
@@ -28,6 +32,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.188.0",
     "pdf-lib": "^1.17.1",
     "tailwindcss": "^4.1.8",
     "typescript": "^5",

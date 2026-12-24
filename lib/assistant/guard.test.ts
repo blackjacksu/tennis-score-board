@@ -84,7 +84,7 @@ describe("looksLikeInjection", () => {
 it("flags replies that carry code, an essay or our own instructions", () => {
   expect(unsafeReply("Newton South has 12 lighted courts. https://example.org")).toBe(false);
   expect(unsafeReply("Courts...\n```python\nprint(1)\n```")).toBe(true);
-  expect(unsafeReply("I use find_courts and read_knowledge.")).toBe(true);
+  expect(unsafeReply("I use find_partners.")).toBe(true);
   expect(unsafeReply("a".repeat(MAX_SAFE_REPLY + 1))).toBe(true);
 });
 

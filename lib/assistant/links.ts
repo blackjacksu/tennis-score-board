@@ -1,12 +1,13 @@
 import { COURT_RESOURCES } from "../courtResources";
+import { KNOWLEDGE } from "../knowledge";
 
-// Turns a reply into text and links. Only addresses from our own directory and
+// Turns a reply into text and links. Only addresses from our own data and
 // this site's own tabs become clickable, so a made-up or injected URL in a
 // reply stays plain text.
 
 export type ReplyPart = { text: string; href?: string };
 
-const KNOWN = new Set(COURT_RESOURCES.map((c) => c.url));
+const KNOWN = new Set([...COURT_RESOURCES.map((c) => c.url), ...KNOWLEDGE.flatMap((k) => k.links ?? [])]);
 const TABS = new Set(["#book", "#play", "#scores", "#schedule", "#courts", "#roster", "#gallery"]);
 
 export function linkParts(reply: string): ReplyPart[] {

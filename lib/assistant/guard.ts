@@ -79,15 +79,15 @@ export function looksLikeInjection(message: string): boolean {
   return INJECTION.some((pattern) => pattern.test(text));
 }
 
-/** Longest reply to pass on. Real answers run to about 1,200 characters. */
-export const MAX_SAFE_REPLY = 2000;
+/** Longest reply to pass on. Real answers are a sentence and a card marker. */
+export const MAX_SAFE_REPLY = 700;
 
 /** True when a reply looks like code, an essay, or our own instructions. */
 export function unsafeReply(reply: string): boolean {
   return (
     reply.length > MAX_SAFE_REPLY ||
-    /```|\b(find_courts|find_partners|read_knowledge)\b/.test(reply) ||
-    /answer only from this site's own data, through these lookups/i.test(reply)
+    /```|\bfind_partners\b/.test(reply) ||
+    /answer only from this site's own data below/i.test(reply)
   );
 }
 

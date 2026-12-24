@@ -1,11 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ACCESS, METHOD, telHref } from "@/lib/courtLabels";
 import {
   CHECKED_ON,
   filterCourts,
-  type BookingAccess,
-  type BookingMethod,
   type CourtKind,
 } from "@/lib/courtResources";
 import { useI18n, type DictKey } from "@/lib/i18n";
@@ -17,18 +16,6 @@ const KINDS: [CourtKind | "all", DictKey][] = [
   ["indoor", "kindIndoor"],
   ["platform", "kindPlatform"],
 ];
-
-const METHOD: Record<BookingMethod, { label: DictKey; action: DictKey }> = {
-  online: { label: "methodOnline", action: "openBooking" },
-  request: { label: "methodRequest", action: "openRequest" },
-  walkup: { label: "methodWalkup", action: "openDetails" },
-};
-
-const ACCESS: Record<BookingAccess, DictKey> = {
-  anyone: "accessAnyone",
-  residents: "accessResidents",
-  ask: "accessAsk",
-};
 
 export default function CourtDirectory() {
   const { t, lang } = useI18n();
@@ -126,7 +113,7 @@ export default function CourtDirectory() {
                   <span className="sr-only"> {c.name}</span>
                 </a>
                 {c.phone && (
-                  <a href={`tel:${c.phone.replace(/\s*x/, ",").replace(/[^\d,]/g, "")}`}>{c.phone}</a>
+                  <a href={telHref(c.phone)}>{c.phone}</a>
                 )}
                 <a href={c.source} target="_blank" rel="noreferrer">{t("sourceLink")}</a>
               </div>

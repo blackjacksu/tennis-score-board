@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useContext,
@@ -8,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import type { Team } from "./types";
+import { pathLang, samePageIn } from "./learnPath";
 
 const dictionaries = {
   zh: {
@@ -43,18 +45,56 @@ const dictionaries = {
     needPartner: "找到球場了，還缺球友？",
     chatOpen: "網球小幫手",
     chatTitle: "網球小幫手",
-    chatIntro: "我可以幫你找球場、說明預約方式，或查看正在找球友的人。",
     chatOff: "小幫手尚未啟用。你仍可直接查詢球場或找球友。",
     chatPlaceholder: "例如：非居民可以在哪裡訂球場？",
     chatSend: "送出",
     chatThinking: "查詢中…",
     chatLimit: "目前提問次數已達上限，請稍後再試。",
+    chatExpand: "放大",
+    chatShrink: "縮小",
+    levelOpen: "未註明程度",
     chatBlocked: "因近期異常使用，小幫手已暫停為你服務。你仍可直接查詢球場或找球友。",
     chatError: "暫時無法回覆，請再試一次。",
     chatDisclaimer: "AI 回覆可能有誤，請向球場確認。請勿輸入個人資料。",
-    chatAsk1: "非居民可以在哪裡訂球場？",
-    chatAsk2: "Newton South 怎麼預約？",
-    chatAsk3: "有人想在 Boston 打雙打嗎？",
+    chatWatch: "YouTube 影片",
+    open3d: "開啟 3D 教學",
+    openSession: "看練習單元",
+    in3d: "3D",
+    sessions: "練習單元",
+    sessionOf: "第 {n} 單元，共 {total} 單元",
+    nextSession: "下一單元",
+    commonMistake: "常見錯誤",
+    doInstead: "這樣做",
+    tryIt: "動手練",
+    tapStrings: "點拍面任何一處",
+    dragTurn: "左右拖曳可轉動",
+    viewFrom: "視角",
+    play: "播放",
+    pause: "暫停",
+    scrub: "動作進度",
+    slowMotion: "慢動作",
+    watchLessonFilm: "看 10 秒影片",
+    watchContact: "擊球點特寫",
+    compareContact: "比較正拍與單手反拍",
+    forehandDemo: "正拍",
+    oneHandedDemo: "單手反拍",
+    contactDemoCue: "留意畫面定格時的擊球點。採閉鎖式站姿時，球在前腳稍前方，高於膝蓋，接近腰部。",
+    leftHanded: "左手持拍",
+    chatMore: "再看 {n} 個",
+    chatCall: "打電話",
+    chatMap: "地圖",
+    chatDetails: "詳細說明",
+    chatVisit: "前往網站",
+    chatNext: "接著看",
+    learn: "學網球",
+    learnMore: "看完整說明",
+    learnAll: "所有主題",
+    learnSearch: "搜尋主題，例如：握拍、免費課程",
+    learnNone: "找不到這個主題。請點右下角的網球小幫手提問。",
+    learnAsk: "還有問題？點右下角的網球小幫手。",
+    learnIntro: "每個動作用 10 秒示範。點選步驟，就能暫停看細節。",
+    learnChecked: "資料查詢日期：{date}。價格與時間可能變動，請先確認。",
+    chatPick: "點一個主題，或直接輸入問題",
     contactMethod: "聯絡方式",
     sharedHours: "共同時段",
     sameZip: "相同郵遞區號",
@@ -255,18 +295,56 @@ const dictionaries = {
     needPartner: "Got a court but no partner?",
     chatOpen: "Ask about tennis",
     chatTitle: "Tennis assistant",
-    chatIntro: "I can help you find a court, explain how to reserve it, or check who is looking for a partner.",
     chatOff: "The assistant isn't switched on yet. You can still search courts or find a partner.",
     chatPlaceholder: "e.g. Where can non-residents book?",
     chatSend: "Send",
     chatThinking: "Looking that up…",
     chatLimit: "The question limit has been reached. Please try again later.",
+    chatExpand: "Larger view",
+    chatShrink: "Smaller view",
+    levelOpen: "Level not stated",
     chatBlocked: "The assistant is paused for you after unusual activity. You can still search courts and find a partner.",
     chatError: "Couldn't answer that. Please try again.",
     chatDisclaimer: "AI replies can be wrong, so confirm with the court. Don't share personal details.",
-    chatAsk1: "Where can non-residents book a court?",
-    chatAsk2: "How do I reserve Newton South?",
-    chatAsk3: "Is anyone looking for doubles in Boston?",
+    chatWatch: "Video on YouTube",
+    open3d: "Open 3D lesson",
+    openSession: "Open session",
+    in3d: "3D",
+    sessions: "Practice sessions",
+    sessionOf: "Session {n} of {total}",
+    nextSession: "Next",
+    commonMistake: "Common mistake",
+    doInstead: "Do this",
+    tryIt: "Try it",
+    tapStrings: "Tap anywhere on the strings",
+    dragTurn: "Drag to turn",
+    viewFrom: "View from",
+    play: "Play",
+    pause: "Pause",
+    scrub: "Position in the motion",
+    slowMotion: "Slow",
+    watchLessonFilm: "Watch 10s video",
+    watchContact: "Contact close-up",
+    compareContact: "Compare forehand and one-handed backhand",
+    forehandDemo: "Forehand",
+    oneHandedDemo: "One-handed backhand",
+    contactDemoCue: "Watch the freeze-frame. In this closed stance, the ball meets the strings just ahead of the front foot, above the knee and near waist height.",
+    leftHanded: "Left-handed",
+    chatMore: "Show {n} more",
+    chatCall: "Call",
+    chatMap: "Map",
+    chatDetails: "Details",
+    chatVisit: "Open",
+    chatNext: "Next",
+    learn: "Learn",
+    learnMore: "Read more",
+    learnAll: "All topics",
+    learnSearch: "Search topics: grip, free lessons, serve",
+    learnNone: "No topic for that yet. Ask the tennis assistant, bottom right.",
+    learnAsk: "Still have a question? Ask the tennis assistant, bottom right.",
+    learnIntro: "Watch each move in 10 seconds. Select a step to pause and study it.",
+    learnChecked: "Checked {date}. Prices and times change, so confirm first.",
+    chatPick: "Tap a topic or type a question.",
     contactMethod: "Contact method",
     sharedHours: "Time in common",
     sameZip: "Same ZIP",
@@ -453,38 +531,57 @@ type I18nValue = {
 
 const I18nContext = createContext<I18nValue | null>(null);
 
+function translator(lang: Lang, setLang: I18nValue["setLang"]): I18nValue {
+  return {
+    lang,
+    setLang,
+    t: (key, vars) => {
+      let text: string = dictionaries[lang][key];
+      for (const [k, v] of Object.entries(vars ?? {})) text = text.replace(`{${k}}`, String(v));
+      return text;
+    },
+    teamName: (team) => {
+      if (!team) return "?";
+      return lang === "zh" && team.name_zh ? team.name_zh : team.name;
+    },
+  };
+}
+
+/** Shows one part of the page in another language, such as a chat reply. */
+export function InLanguage({ lang, children }: { lang: Lang; children: ReactNode }) {
+  const { setLang } = useI18n();
+  return <I18nContext.Provider value={translator(lang, setLang)}>{children}</I18nContext.Provider>;
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>("zh");
+  const path = usePathname();
+  const router = useRouter();
+  // An English address is English for everyone, including search engines.
+  const fixed = pathLang(path);
+  const [chosen, setLangState] = useState<Lang>("zh");
+  const lang = fixed ?? chosen;
 
   useEffect(() => {
     const saved = window.localStorage.getItem("taa-lang");
     if (saved === "zh" || saved === "en") setLangState(saved);
-  }, []);
+    else if (fixed) {
+      // Arrived on an English page first, so keep the rest of the site English.
+      setLangState(fixed);
+      window.localStorage.setItem("taa-lang", fixed);
+    }
+  }, [fixed]);
 
   useEffect(() => { document.documentElement.lang = lang === "zh" ? "zh-TW" : "en"; }, [lang]);
 
   const setLang = (next: Lang) => {
     setLangState(next);
     window.localStorage.setItem("taa-lang", next);
-  };
-
-  const t: I18nValue["t"] = (key, vars) => {
-    let text: string = dictionaries[lang][key];
-    if (vars) {
-      for (const [k, v] of Object.entries(vars)) {
-        text = text.replace(`{${k}}`, String(v));
-      }
-    }
-    return text;
-  };
-
-  const teamName = (team: Team | undefined) => {
-    if (!team) return "?";
-    return lang === "zh" && team.name_zh ? team.name_zh : team.name;
+    const other = samePageIn(next, path);
+    if (other && other !== path) router.push(other);
   };
 
   return (
-    <I18nContext.Provider value={{ lang, setLang, t, teamName }}>
+    <I18nContext.Provider value={translator(lang, setLang)}>
       {children}
     </I18nContext.Provider>
   );

@@ -1,6 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { COURT_RESOURCES, filterCourts, type CourtKind } from "../courtResources";
-import { KNOWLEDGE } from "../knowledge";
+import type { GameCard } from "./cards";
 import { placeName } from "./guard";
 import {
   formatWindow,
@@ -10,39 +9,14 @@ import {
   type PlayRequest,
 } from "../matchmaking";
 
-// Every tool only reads, and only our own data. There is no web search, and no
-// way to post, book, or message.
+// The one lookup: open Find a Game posts, which change by the minute. Courts and
+// guides don't, so they are in the system prompt (prompt.ts), which saves a
+// round trip to Claude on nearly every question. It only reads.
 
-const MAX_COURTS = 8;
 const MAX_PARTNERS = 5;
-const KINDS: CourtKind[] = ["municipal", "state", "indoor", "platform"];
 const FORMATS: PlayFormat[] = ["singles", "doubles", "either"];
 
 export const ASSISTANT_TOOLS: Anthropic.Beta.BetaTool[] = [
-  {
-    name: "find_courts",
-    description:
-      "Search this site's directory of tennis courts and booking systems around Greater Boston. Returns how to reserve, who may book, notes on fees and rules, phone and link. Call it for any question about where to play or how to reserve. Omit every field to see which towns are covered. If a town returns nothing, try kind 'indoor' or 'platform' for alternatives.",
-    input_schema: {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        query: {
-          type: "string",
-          description: "One town, park, school or booking system, e.g. 'Newton' or 'Daly Field'. Not a sentence.",
-        },
-        kind: {
-          type: "string",
-          enum: KINDS,
-          description: "municipal = city or town, state = DCR, indoor = clubs open to non-members, platform = booking websites.",
-        },
-        open_to_anyone: {
-          type: "boolean",
-          description: "True to list only places a non-resident can reserve ahead.",
-        },
-      },
-    },
-  },
   {
     name: "find_partners",
     description:
@@ -60,60 +34,18 @@ export const ASSISTANT_TOOLS: Anthropic.Beta.BetaTool[] = [
       },
     },
   },
-  {
-    name: "read_knowledge",
-    description: `Read this site's own answer on one topic. Call it only when a topic below really covers the question; if none does, the question can't be answered. Topics:\n${KNOWLEDGE.map((k) => `- ${k.id}: ${k.question}`).join("\n")}`,
-    input_schema: {
-      type: "object",
-      additionalProperties: false,
-      properties: { topic: { type: "string", enum: KNOWLEDGE.map((k) => k.id) } },
-      required: ["topic"],
-    },
-  },
 ];
 
 export type ToolDeps = { openRequests: () => Promise<PlayRequest[]> };
 export type ToolOutcome = {
   content: string;
   isError: boolean;
-  /** Whether our data had something to answer from. See the gate in agent.ts. */
-  found: boolean;
+  /** What the chat box may draw for this lookup. */
+  games?: GameCard[];
 };
-
-const result = (found: boolean, data: unknown): ToolOutcome => ({
-  content: JSON.stringify(data),
-  isError: false,
-  found,
-});
 
 const text = (v: unknown, max: number) =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
-
-function findCourts(input: Record<string, unknown>): ToolOutcome {
-  const found = filterCourts({
-    query: text(input.query, 80),
-    kind: KINDS.find((k) => k === input.kind),
-    openToAnyone: input.open_to_anyone === true,
-  });
-  return result(found.length > 0, {
-    total: found.length,
-    courts: found.slice(0, MAX_COURTS).map((c) => ({
-      name: c.name,
-      town: c.town,
-      kind: c.kind,
-      how_to_book: c.method,
-      who_can_book: c.access === "ask" ? "not stated, ask the operator" : c.access,
-      booking_system: c.platform,
-      link: c.url,
-      phone: c.phone,
-      note: c.note.en,
-      confirmed: c.confirmed,
-    })),
-    ...(found.length !== 1 && {
-      towns_covered: [...new Set(COURT_RESOURCES.map((c) => c.town).filter(Boolean))],
-    }),
-  });
-}
 
 async function findPartners(
   input: Record<string, unknown>,
@@ -135,22 +67,33 @@ async function findPartners(
     .filter((m) => m.fit !== null)
     .sort((a, b) => b.fit!.score - a.fit!.score);
 
-  // An empty board is still an answer: nobody is looking right now.
-  return result(true, {
+  // No names, message text or contact handles: people posted those for other
+  // players reading the board, not for a chatbot to repeat. The town is typed by
+  // strangers, so only a plain place name gets through.
+  const games: GameCard[] = fits.slice(0, MAX_PARTNERS).map(({ r }) => ({
+    ref: `g${r.id}`,
+    date: r.play_date,
+    time: formatWindow(r.start_minute, r.end_minute),
+    town: placeName(r.city),
+    format: r.format,
+    ntrp: r.ntrp,
+    players: r.players_needed,
+  }));
+
+  const content = JSON.stringify({
     total: fits.length,
-    // No names, message text or contact handles: people posted those for other
-    // players reading the board, not for a chatbot to repeat.
-    requests: fits.slice(0, MAX_PARTNERS).map(({ r }) => ({
-      date: r.play_date ?? "flexible",
-      time: formatWindow(r.start_minute, r.end_minute) ?? "flexible",
-      // Typed by strangers, so only a plain place name gets through.
-      town: r.city ? placeName(r.city) ?? "not stated" : "flexible",
-      format: r.format,
-      ntrp: r.ntrp ?? "not stated",
-      players_needed: r.players_needed,
+    requests: games.map((g) => ({
+      ref: g.ref,
+      date: g.date ?? "flexible",
+      time: g.time ?? "flexible",
+      town: g.town ?? "not stated",
+      format: g.format,
+      ntrp: g.ntrp ?? "not stated",
+      players_needed: g.players,
     })),
     where_to_reply: "#play",
   });
+  return { content, isError: false, games };
 }
 
 export async function runTool(
@@ -163,15 +106,10 @@ export async function runTool(
       ? (input as Record<string, unknown>)
       : {};
   try {
-    if (name === "find_courts") return findCourts(args);
     if (name === "find_partners") return await findPartners(args, deps);
-    if (name === "read_knowledge") {
-      const entry = KNOWLEDGE.find((k) => k.id === args.topic);
-      return result(!!entry, entry ? { question: entry.question, answer: entry.answer } : { error: "No such topic." });
-    }
-    return { content: `Unknown tool: ${name}`, isError: true, found: false };
+    return { content: `Unknown tool: ${name}`, isError: true };
   } catch (err) {
     console.error(`assistant tool ${name} failed`, err);
-    return { content: "This lookup is unavailable right now.", isError: true, found: false };
+    return { content: "This lookup is unavailable right now.", isError: true };
   }
 }

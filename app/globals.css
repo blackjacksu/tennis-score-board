@@ -141,10 +141,10 @@ button, select { cursor: pointer; }
 /* Assistant */
 .chat { position: fixed; right: 20px; bottom: 20px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .chat-launcher { background: var(--ink); color: white; border: 2px solid var(--lime); border-radius: 999px; padding: 11px 20px; font-weight: 650; }
-.chat-panel { display: flex; flex-direction: column; width: min(380px, calc(100vw - 32px)); height: min(540px, calc(100dvh - 110px)); background: white; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px #153b2d2e; }
+.chat-panel { display: flex; flex-direction: column; width: min(400px, calc(100vw - 32px)); height: min(620px, calc(100dvh - 110px)); background: white; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px #153b2d2e; }
 .chat-panel:focus { outline: none; }
-.chat-panel header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: var(--ink); color: white; }
-.chat-panel h2 { font-weight: 700; }
+.chat-panel header { display: flex; gap: 16px; align-items: center; padding: 12px 16px; background: var(--ink); color: white; }
+.chat-panel h2 { font-weight: 700; margin-right: auto; }
 .chat-panel header button { font-size: .875rem; text-decoration: underline; }
 .chat-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; font-size: .94rem; line-height: 1.5; }
 .chat-log p { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -164,4 +164,140 @@ button, select { cursor: pointer; }
   .court-filters { grid-template-columns: minmax(0, 1fr); }
   .court-list li { grid-template-columns: minmax(0, 1fr); }
   .court-actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 4px; }
+}
+.chat-wide { width: min(880px, calc(100vw - 40px)); height: calc(100dvh - 110px); }
+.chat-reply { container-type: inline-size; display: flex; flex-direction: column; gap: 12px; }
+.chat-reply > p { font-size: 1.05rem; font-weight: 600; line-height: 1.4; max-width: 60ch; }
+.chat-log .court-go, .learn .court-go { display: inline-block; color: white; text-decoration: none; font-size: .92rem; }
+.chat-log .chat-play { align-self: flex-start; }
+.chat-link { align-self: flex-start; font-size: .9rem; font-weight: 650; color: var(--green); text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
+
+/* A guide: one picture, a few points, one button */
+.guide { border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+.guide-pic { display: block; position: relative; aspect-ratio: 16 / 9; background: #f2f5f2; overflow: hidden; }
+.guide-pic > * { display: block; width: 100%; height: 100%; object-fit: cover; }
+.guide-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; }
+.guide h3 { font-size: 1.15rem; font-weight: 750; line-height: 1.25; }
+.guide-points { display: flex; flex-direction: column; gap: 6px; padding-left: 20px; list-style: disc; font-size: 1rem; line-height: 1.4; }
+ol.guide-points { list-style: decimal; }
+.guide-points li::marker { color: var(--green); font-weight: 700; }
+.spot-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.spot-go:empty { display: none; }
+
+/* Courts, shops, classes and games */
+.spots { display: flex; flex-direction: column; gap: 8px; }
+.spots li { display: flex; flex-direction: column; gap: 3px; border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; }
+.spots strong { font-size: 1.02rem; font-weight: 700; line-height: 1.3; }
+.spots li > span { font-size: .88rem; color: #52665c; }
+.spots b { font-size: 1.02rem; font-weight: 700; color: var(--green); }
+.spots li > .spot-go { margin-top: 6px; font-size: .92rem; }
+.spots summary { cursor: pointer; font-size: .85rem; color: #52665c; margin-top: 4px; }
+.spots details { font-size: .88rem; line-height: 1.45; }
+.guide .spots { gap: 0; }
+.guide .spots li { border-width: 1px 0 0; border-radius: 0; padding: 10px 0; }
+.guide .spots li:first-child { border: 0; padding-top: 0; }
+
+.chat-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.chat-topics > * { display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; text-align: left; font-size: .92rem; font-weight: 650; line-height: 1.3; }
+.chat-topics > * > :last-child { padding: 8px 10px 10px; }
+.chat-topics > :hover, .chat-next button:hover { border-color: var(--green); background: #f2f5f2; }
+.chat-next { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat-next button { border: 1px solid var(--rule); border-radius: 999px; padding: 6px 13px; font-size: .88rem; font-weight: 600; }
+@container (min-width: 560px) {
+  .guide:has(> .guide-pic) { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
+  .guide > .guide-pic { height: 100%; aspect-ratio: auto; min-height: 210px; }
+  .spots-grid { display: grid; grid-template-columns: 1fr 1fr; }
+}
+@media(max-width: 560px) {
+  .chat-wide { position: fixed; inset: 0; width: 100%; height: 100dvh; border: 0; border-radius: 0; z-index: 1; }
+}
+
+/* Topic pages */
+.learn { display: flex; flex-direction: column; gap: 22px; }
+.learn > .masthead { margin-bottom: -8px; }
+.learn h1:not(.page-title) { font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 750; line-height: 1.15; }
+.learn > section > h2, .learn-sections h2 { font-size: 1.25rem; font-weight: 750; line-height: 1.3; margin-bottom: 10px; }
+.learn .guide, .learn-sections section, .learn-tiles > * { background: white; }
+.learn .guide-points { font-size: 1.12rem; }
+.stroke-demo { position: relative; background: var(--ink); container-type: inline-size; }
+.stroke-demo video { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.stroke-demo button { position: absolute; inset: 0; display: flex; align-items: flex-start; padding: 3% 4%; }
+.stroke-demo button:focus-visible { outline-color: var(--lime); outline-offset: -4px; }
+.stroke-demo button span { background: var(--lime); color: var(--ink); border-radius: 6px; padding: .5em .75em; font-size: clamp(.66rem, 3cqi, 1rem); font-weight: 700; }
+.stroke-demo button:hover span { background: white; }
+.stroke-demo[data-align="right"] button { justify-content: flex-end; }
+.learn .guide a:not(.court-go) { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+.learn-sections { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
+.learn-sections section { border: 1px solid var(--rule); border-radius: 12px; padding: 18px 20px; }
+.learn-sections ul { display: flex; flex-direction: column; gap: 10px; list-style: disc; padding-left: 18px; font-size: 1.05rem; line-height: 1.45; }
+.learn-sections li::marker { color: var(--green); }
+.learn-search { width: 100%; max-width: 520px; border: 1px solid var(--rule); border-radius: 10px; background: white; padding: 13px 16px; font-size: 1.05rem; }
+.learn-tiles { grid-template-columns: repeat(auto-fill, minmax(min(46%, 200px), 1fr)); }
+.learn .court-note { margin-bottom: 72px; }
+.learn > .page-title { margin: 18px 0 -12px; }
+
+/* Practice sessions */
+.session-blocks { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.session-blocks a { background: white; border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; }
+.session-blocks a:hover { border-color: var(--green); }
+.session-blocks .guide-pic em { position: absolute; top: 10px; right: 10px; width: auto; height: auto; background: var(--ink); color: var(--lime); border-radius: 999px; padding: 2px 11px; font-size: .8rem; font-weight: 750; font-style: normal; }
+.session-blocks a > :last-child { display: flex; gap: 12px; align-items: flex-start; padding: 13px 15px 16px; line-height: 1.35; }
+.session-blocks b, .session-steps b, .session-cards b { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--lime); color: var(--ink); font-weight: 750; font-size: .95rem; }
+.session-blocks strong { display: block; font-size: 1.12rem; font-weight: 750; }
+.session { display: flex; flex-direction: column; gap: 16px; }
+.session header p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; color: var(--green); font-weight: 650; }
+.lesson-switch { font-size: .9rem; font-weight: 650; background: var(--lime); padding: 5px 12px; border-radius: 999px; }
+.lesson-switch:hover { background: var(--ink); color: white; }
+.session-film { border-radius: 16px; background: #103f39; width: 100%; aspect-ratio: 16/9; max-height: 60vh; }
+.stage { position: relative; height: clamp(240px, calc(100vh - 495px), 600px); border-radius: 16px; overflow: hidden; background: #103f39; }
+.stage canvas, .stage img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.stage canvas { cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.stage-tip { position: absolute; top: 12px; left: 14px; background: #ffffffd9; border-radius: 999px; padding: 4px 13px; font-size: .88rem; font-weight: 600; pointer-events: none; }
+.stage-views { position: absolute; top: 12px; right: 14px; display: flex; background: #ffffffd9; border-radius: 999px; overflow: hidden; font-size: .88rem; font-weight: 600; }
+.stage-views button { padding: 4px 13px; }
+.stage [aria-pressed="true"], .stage-bar [aria-pressed="true"] { background: var(--ink); color: white; }
+.stage-bar { display: flex; gap: 12px; align-items: center; }
+.stage-bar input { flex: 1; min-width: 0; accent-color: var(--green); height: 28px; }
+.stage-bar button { border: 1px solid var(--rule); border-radius: 999px; padding: 6px 13px; font-size: .88rem; font-weight: 650; }
+.stage-bar .stage-play { width: 42px; height: 42px; padding: 0; background: var(--green); color: white; }
+.session-cue { font-size: clamp(1.35rem, 3.4vw, 1.9rem); font-weight: 750; line-height: 1.25; }
+@media(max-width: 560px) { .session-cue { min-height: 2.5em; } }
+.session-steps { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.session-steps button { display: flex; gap: 10px; align-items: center; text-align: left; background: white; border: 2px solid var(--rule); border-radius: 12px; padding: 10px 12px; font-weight: 650; line-height: 1.25; }
+.session-steps [aria-pressed="true"] { border-color: var(--green); background: #f3f9e2; }
+.session-cards, .session-tips { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.session-cards li, .session-tips section { background: white; border: 1px solid var(--rule); border-radius: 14px; padding: 16px 18px; }
+.session-cards h2 { font-weight: 650; margin-top: 8px; }
+.session-cards p { font-size: 1.25rem; font-weight: 750; line-height: 1.3; }
+.session-tips h2 { font-weight: 750; margin-bottom: 4px; }
+.session-tips p { font-size: 1.08rem; line-height: 1.4; }
+.session-wrong h2 { color: #a12c1c; }
+.session-right h2 { color: var(--green); }
+.session-clip { scroll-margin-top: 18px; }
+.session-clip h2 { font-size: 1.25rem; font-weight: 750; margin-bottom: 4px; }
+.session-clip p { max-width: 76ch; margin-bottom: 12px; line-height: 1.45; }
+.session-videos { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.session-clip .stroke-demo { border-radius: 16px; overflow: hidden; max-width: 860px; }
+.session-nav { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+.session-nav .court-go { margin-left: auto; font-size: 1rem; padding: 11px 18px; }
+.video-link { font-size: .85rem; color: #52665c; text-decoration: underline; text-underline-offset: 3px; }
+@media(max-width: 560px) {
+  /* Short enough that every step button clears the chat button without scrolling. */
+  .stage { height: 300px; }
+  .session header p { gap: 4px 12px; font-size: .88rem; }
+  .session header .chat-link { font-size: .82rem; }
+  .session .stage canvas { height: calc(100% - 46px); }
+  .session { gap: 12px; }
+  .session-blocks { gap: 10px; grid-template-columns: 1fr 1fr; }
+  .session-blocks a > :last-child { gap: 8px; padding: 9px 10px 11px; }
+  .session-blocks strong { font-size: 1rem; line-height: 1.25; }
+  .session-blocks strong ~ * { display: none; }
+  .session-blocks .guide-pic em { top: 6px; right: 6px; padding: 1px 8px; font-size: .7rem; }
+  .session .session-cue { font-size: 1.25rem; }
+  .session-steps { gap: 8px; grid-template-columns: 1fr 1fr; }
+  .session-steps button { padding: 7px 10px; font-size: .95rem; }
+  .stage-tip { top: auto; bottom: 12px; left: 12px; }
+  .stage-views { top: auto; bottom: 12px; right: 12px; }
+  .stage-views button, .stage-tip { padding-inline: clamp(5px, 2.2vw, 12px); font-size: .82rem; }
 }
