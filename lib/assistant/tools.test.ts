@@ -1,6 +1,13 @@
+import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlayRequest } from "../matchmaking";
 import { KNOWLEDGE } from "../knowledge";
+import { GUIDES } from "../tennisGuides";
+import { COURT_RESOURCES } from "../courtResources";
+import { GUIDE_CARDS, START_TOPICS } from "../guideCards";
+import { GUIDE_PAGES, LEARN_GROUPS, LEARN_TOPICS } from "../guidePages";
+import { ASSISTANT_SYSTEM } from "./prompt";
+import { linkParts } from "./links";
 import { ASSISTANT_TOOLS, runTool } from "./tools";
 
 function request(id: number, over: Partial<PlayRequest> = {}): PlayRequest {
@@ -30,33 +37,6 @@ const call = async (name: string, input: unknown, rows?: PlayRequest[]) =>
   JSON.parse((await runTool(name, input, deps(rows))).content);
 
 afterEach(() => vi.restoreAllMocks());
-
-describe("find_courts", () => {
-  it("returns what someone needs to book", async () => {
-    const { total, courts } = await call("find_courts", { query: "Newton South" });
-    expect(total).toBe(1);
-    expect(courts[0]).toMatchObject({ town: "Newton", how_to_book: "request", confirmed: true });
-    expect(courts[0].link).toMatch(/^https:/);
-  });
-
-  it("offers the covered towns when a search finds nothing", async () => {
-    const out = await call("find_courts", { query: "Springfield" });
-    expect(out.total).toBe(0);
-    expect(out.towns_covered).toContain("Quincy");
-  });
-
-  it("caps the list but reports the full total", async () => {
-    const out = await call("find_courts", {});
-    expect(out.courts).toHaveLength(8);
-    expect(out.total).toBeGreaterThan(8);
-  });
-
-  it("survives malformed input", async () => {
-    for (const input of [null, "x", [], { query: 5, kind: "castle", open_to_anyone: "yes" }]) {
-      expect((await runTool("find_courts", input, deps())).isError).toBe(false);
-    }
-  });
-});
 
 describe("find_partners", () => {
   it("never passes on names, message text, contacts or ids", async () => {
@@ -114,36 +94,76 @@ it("refuses tools that don't exist", async () => {
   expect((await runTool("delete_everything", {}, deps())).isError).toBe(true);
 });
 
-describe("read_knowledge", () => {
-  it("returns the entry for a topic", async () => {
-    const out = await runTool("read_knowledge", { topic: "post-a-game" }, deps());
-    expect(out.found).toBe(true);
-    expect(out.content).toContain("#play");
-  });
+it("offers only the board lookup, and nothing that changes data", () => {
+  expect(ASSISTANT_TOOLS.map((t) => t.name)).toEqual(["find_partners"]);
+});
 
-  it("finds nothing for a topic that isn't there", async () => {
-    for (const input of [{ topic: "bitcoin" }, {}, null]) {
-      expect((await runTool("read_knowledge", input, deps())).found).toBe(false);
+it("gives the model every court and guide", () => {
+  for (const { id } of [...COURT_RESOURCES, ...KNOWLEDGE]) expect(ASSISTANT_SYSTEM).toContain(`\n${id} `);
+  expect(new Set(KNOWLEDGE.map((k) => k.id)).size).toBe(KNOWLEDGE.length);
+});
+
+describe("guide cards", () => {
+  it("has one for every guide, and none left over", () => {
+    expect(Object.keys(GUIDE_CARDS).sort()).toEqual(KNOWLEDGE.map((k) => k.id).sort());
+    for (const id of [...START_TOPICS, ...Object.values(GUIDE_CARDS).flatMap((c) => c.next ?? [])]) {
+      expect(GUIDE_CARDS, id).toHaveProperty([id]);
     }
   });
 
-  it("lists every entry to the model, each with a unique id", () => {
-    const tool = JSON.stringify(ASSISTANT_TOOLS.find((t) => t.name === "read_knowledge"));
-    for (const k of KNOWLEDGE) {
-      expect(tool).toContain(k.id);
-      expect(k.answer.trim()).not.toBe("");
+  it("stays short, in both languages, with something to look at or tap", () => {
+    for (const [id, card] of Object.entries(GUIDE_CARDS)) {
+      expect(card.points.length, id).toBeLessThanOrEqual(4);
+      for (const p of card.points) {
+        expect(p.en.split(/\s+/).length, `${id}: ${p.en}`).toBeLessThanOrEqual(9);
+        expect(p.zh, id).toMatch(/\p{Script=Han}/u);
+      }
+      expect(!!(card.art || card.still || card.places || card.link), id).toBe(true);
     }
-    expect(new Set(KNOWLEDGE.map((k) => k.id)).size).toBe(KNOWLEDGE.length);
   });
 });
 
-it("says whether a lookup found anything", async () => {
-  expect((await runTool("find_courts", { query: "Newton" }, deps())).found).toBe(true);
-  expect((await runTool("find_courts", { query: "Springfield" }, deps())).found).toBe(false);
-  // An empty board still answers "is anyone looking?"
-  expect((await runTool("find_partners", {}, deps())).found).toBe(true);
+describe("topic pages", () => {
+  it("have a picture of our own for every tile, never a YouTube one", () => {
+    for (const { id } of LEARN_TOPICS) {
+      const { art, tile, still } = GUIDE_CARDS[id];
+      expect(art ?? tile ?? still, id).toBeTruthy();
+      if (still) expect(existsSync(`public/sessions/${still}.webp`), still).toBe(true);
+    }
+  });
+
+  it("each appear once on the Learn page", () => {
+    expect(LEARN_GROUPS.flatMap((g) => g.ids).sort()).toEqual(LEARN_TOPICS.map((t) => t.id).sort());
+  });
+
+  it("only expand real topics, in short bilingual lines", () => {
+    for (const [id, sections] of Object.entries(GUIDE_PAGES)) {
+      expect(LEARN_TOPICS.map((t) => t.id)).toContain(id);
+      for (const line of sections.flatMap((s) => [s.heading, ...s.lines])) {
+        expect(line.en.split(/\s+/).length, line.en).toBeLessThanOrEqual(18);
+        expect(line.zh, line.en).toMatch(/\p{Script=Han}/u);
+      }
+    }
+  });
 });
 
-it("offers the model only read-only lookups", () => {
-  expect(ASSISTANT_TOOLS.map((t) => t.name)).toEqual(["find_courts", "find_partners", "read_knowledge"]);
+describe("tennis guides", () => {
+  it("covers every level, with a source and a date for each entry", () => {
+    for (const level of ["all", "beginner", "intermediate", "advanced"]) {
+      expect(GUIDES.some((g) => g.level === level)).toBe(true);
+    }
+    for (const g of GUIDES) {
+      expect(g.sources.length, g.id).toBeGreaterThan(0);
+      expect(g.checked, g.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      // Must fit in a reply without tripping the length guard.
+      expect(g.answer.length, g.id).toBeLessThan(1200);
+      expect(g.answer, g.id).not.toMatch(/\S+@\S+\.\w+/);
+    }
+  });
+
+  it("makes each guide's links clickable", () => {
+    for (const url of GUIDES.flatMap((g) => g.links ?? [])) {
+      expect(linkParts(`See ${url}.`)).toContainEqual({ text: url, href: url });
+    }
+  });
 });

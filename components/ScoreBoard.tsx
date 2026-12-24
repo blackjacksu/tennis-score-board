@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { useI18n } from "@/lib/i18n";
+import { learnPath } from "@/lib/learnPath";
 import { isDemoMode } from "@/lib/supabase";
 import { useTournamentData } from "@/lib/useTournamentData";
 import { COURT_RESOURCES, filterCourts } from "@/lib/courtResources";
@@ -44,7 +46,7 @@ function subscribe(callback: () => void) {
 }
 
 export default function ScoreBoard() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const data = useTournamentData();
   const { teams, matches, loading } = data;
   const view = useSyncExternalStore(subscribe, currentView, () => HOME);
@@ -74,6 +76,7 @@ export default function ScoreBoard() {
         {Object.entries(destinations).map(([key, label]) => (
           <a key={key} href={`#${key}`} aria-current={view === key ? "page" : undefined}>{t(label)}</a>
         ))}
+        <Link href={learnPath(lang)}>{t("learn")}</Link>
       </nav>
       {view === "book" ? <CourtDirectory /> : view === "play" ? <PlayView /> : view === "gallery" ? <GalleryView /> :
         loading ? <p className="empty-panel">{t("loading")}</p> :

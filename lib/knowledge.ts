@@ -6,20 +6,26 @@
 // matches none of them it gets a fixed "I can't help with that" message, so a
 // missing answer here means a refusal, never a guess.
 //
+// Answers about this website are below. Tennis guides (gear, stringing, lessons,
+// leagues, by player level) are in tennisGuides.ts.
+//
 // To add an entry, copy one and change:
 //   id        short-name-with-dashes, unique
 //   question  what a visitor would ask; this is how the assistant finds it
 //   answer    everything it may say on the subject, in English (it translates)
 // Entries are public: don't put anything private in them.
 
-export type KnowledgeEntry = { id: string; question: string; answer: string };
+import { GUIDES, type Guide } from "./tennisGuides";
 
-export const KNOWLEDGE: KnowledgeEntry[] = [
+export type KnowledgeEntry = Pick<Guide, "id" | "question" | "answer"> &
+  Partial<Pick<Guide, "level" | "links" | "checked">>;
+
+const SITE: KnowledgeEntry[] = [
   {
     id: "what-this-assistant-does",
     question: "What can this assistant do? Can it book a court, see live availability, or contact a player?",
     answer:
-      "It finds courts around Greater Boston, explains how to reserve them, and shows open Find a Game posts. It cannot book a court, see live availability, post a request, contact a player, or share a player's name or contact details. Visitors do those themselves through the links and at #play.",
+      "It finds courts around Greater Boston, explains how to reserve them, shows open Find a Game posts, and answers common questions about gear, stringing, lessons and leagues for beginner, intermediate and advanced players. It cannot book a court, see live availability, post a request, contact a player, or share a player's name or contact details. Visitors do those themselves through the links and at #play.",
   },
   {
     id: "ntrp-ratings",
@@ -58,3 +64,5 @@ export const KNOWLEDGE: KnowledgeEntry[] = [
       "Most outdoor courts in the directory take bookings from about April to November, and nets may come down after that. In winter, look at the indoor listings open to non-members, and confirm hours and prices with the club.",
   },
 ];
+
+export const KNOWLEDGE: KnowledgeEntry[] = [...SITE, ...GUIDES];

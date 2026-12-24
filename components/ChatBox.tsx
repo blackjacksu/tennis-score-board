@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { CourtResults, GameResults, GuideResult, Picture, toHome } from "@/components/ChatResults";
+import { courtsById, splitReply, type GameCard } from "@/lib/assistant/cards";
 import { linkParts } from "@/lib/assistant/links";
 import { MAX_MESSAGE_CHARS, type ChatTurn } from "@/lib/assistant/limits";
-import { useI18n, type DictKey } from "@/lib/i18n";
+import { languageOf } from "@/lib/assistant/text";
+import { GUIDE_CARDS, START_TOPICS } from "@/lib/guideCards";
+import { InLanguage, useI18n, type DictKey, type Lang } from "@/lib/i18n";
+import { learnPath } from "@/lib/learnPath";
 
 /** Replies carry the server's signature so it can trust them as history. */
-type Turn = ChatTurn & { sig?: string };
-
-const STARTERS: DictKey[] = ["chatAsk1", "chatAsk2", "chatAsk3"];
+type Turn = ChatTurn & { sig?: string; games?: GameCard[] };
 
 export default function ChatBox() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
+  const [wide, setWide] = useState(false);
   /** Null until the server says whether an API key is set. */
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -33,12 +37,28 @@ export default function ChatBox() {
   }, [open]);
 
   useEffect(() => {
-    log.current?.scrollTo({ top: log.current.scrollHeight });
+    const box = log.current;
+    if (!box) return;
+    // Start a new answer at its question; the cards can run past the panel.
+    const asked = [...box.querySelectorAll<HTMLElement>(".chat-mine")].pop();
+    const answered = !busy && !error && asked;
+    box.scrollTo({ top: answered ? asked.offsetTop - box.offsetTop - 12 : box.scrollHeight });
   }, [turns, busy, error]);
 
   function close() {
     setOpen(false);
     launcher.current?.focus();
+  }
+
+  /** A tapped topic is ours already, so show it at once without asking Claude. */
+  function show(id: string, lang: Lang) {
+    if (busy) return;
+    setError(null);
+    setTurns([
+      ...turns,
+      { role: "user", content: GUIDE_CARDS[id].title[lang] },
+      { role: "assistant", content: `[guide: ${id}]` },
+    ]);
   }
 
   async function ask(question: string) {
@@ -54,11 +74,13 @@ export default function ChatBox() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // The server keeps only the latest turns; this just bounds the upload.
-        body: JSON.stringify({ messages: next.slice(-20) }),
+        body: JSON.stringify({
+          messages: next.slice(-20).map(({ role, content, sig }) => ({ role, content, sig })),
+        }),
       });
       const data = await response.json();
       if (response.ok) {
-        setTurns([...next, { role: "assistant", content: data.reply, sig: data.sig }]);
+        setTurns([...next, { role: "assistant", content: data.reply, sig: data.sig, games: data.games }]);
         return;
       }
       throw new Error(data.error);
@@ -79,50 +101,53 @@ export default function ChatBox() {
         <section
           ref={panel}
           id="chat-panel"
-          className="chat-panel"
+          className={wide ? "chat-panel chat-wide" : "chat-panel"}
           tabIndex={-1}
           aria-label={t("chatTitle")}
-          onKeyDown={(e) => e.key === "Escape" && close()}
+          onKeyDown={(e) => e.key === "Escape" && (wide ? setWide(false) : close())}
         >
           <header>
             <h2>{t("chatTitle")}</h2>
+            <button type="button" onClick={() => setWide(!wide)}>{t(wide ? "chatShrink" : "chatExpand")}</button>
             <button type="button" onClick={close}>{t("close")}</button>
           </header>
 
-          <div className="chat-log" ref={log} role="log" aria-busy={busy}>
-            <p>{t(enabled === false ? "chatOff" : "chatIntro")}</p>
+          <div
+            className="chat-log"
+            ref={log}
+            role="log"
+            aria-busy={busy}
+            // A link to one of our own tabs would open behind the panel.
+            onClick={(e) => (e.target as Element).closest?.('a[href^="/#"]') && setOpen(false)}
+          >
+            {(enabled === false || turns.length === 0) && <p>{t(enabled === false ? "chatOff" : "chatPick")}</p>}
             {enabled === false && (
               <p className="chat-starters">
-                <a href="#book">{t("bookCourt")}</a>
-                <a href="#play">{t("findGame")}</a>
+                <a href="/#book">{t("bookCourt")}</a>
+                <a href="/#play">{t("findGame")}</a>
               </p>
             )}
-            {enabled && turns.length === 0 && !busy && (
-              <div className="chat-starters">
-                {STARTERS.map((key) => (
-                  <button key={key} type="button" onClick={() => ask(t(key))}>{t(key)}</button>
+            {turns.length === 0 && !busy && (
+              <div className="chat-topics">
+                {START_TOPICS.map((id) => (
+                  <button key={id} type="button" onClick={() => show(id, lang)}>
+                    <span className="guide-pic"><Picture card={GUIDE_CARDS[id]} tile /></span>
+                    <span>{GUIDE_CARDS[id].title[lang]}</span>
+                  </button>
                 ))}
               </div>
             )}
-            {turns.map((turn, i) => (
-              <p key={i} className={turn.role === "user" ? "chat-mine" : undefined}>
-                {turn.role === "user"
-                  ? turn.content
-                  : linkParts(turn.content).map((part, j) =>
-                      part.href ? (
-                        <a
-                          key={j}
-                          href={part.href}
-                          {...(part.href.startsWith("#") ? {} : { target: "_blank", rel: "noreferrer" })}
-                        >
-                          {part.text}
-                        </a>
-                      ) : (
-                        part.text
-                      )
-                    )}
-              </p>
-            ))}
+            {turns.length === 0 && !busy && <a className="chat-link" href={learnPath(lang)}>{t("learnAll")} →</a>}
+            {turns.map((turn, i) =>
+              turn.role === "user" ? (
+                <p key={i} className="chat-mine">{turn.content}</p>
+              ) : (
+                // Cards match the language of the question, not of the page.
+                <InLanguage key={i} lang={languageOf(turns[i - 1]?.content ?? "")}>
+                  <Reply turn={turn} onPick={i === turns.length - 1 ? show : undefined} />
+                </InLanguage>
+              )
+            )}
             {busy && <p className="chat-wait">{t("chatThinking")}</p>}
             {error && <p className="chat-error">{t(error)}</p>}
           </div>
@@ -156,6 +181,45 @@ export default function ChatBox() {
       >
         {t("chatOpen")}
       </button>
+    </div>
+  );
+}
+
+function Reply({ turn, onPick }: { turn: Turn; onPick?: (id: string, lang: Lang) => void }) {
+  const { t, lang } = useI18n();
+  const { text, guides, courts: ids } = splitReply(turn.content);
+  const next = [...new Set(guides.flatMap((id) => GUIDE_CARDS[id]?.next ?? []))].filter((id) => !guides.includes(id)).slice(0, 3);
+  const courts = courtsById(ids);
+  const games = turn.games ?? [];
+  return (
+    <div className="chat-reply">
+      {text && (
+        <p>
+          {linkParts(text).map((part, j) =>
+            part.href ? (
+              <a
+                key={j}
+                href={toHome(part.href)}
+                {...(part.href.startsWith("#") ? {} : { target: "_blank", rel: "noreferrer" })}
+              >
+                {part.text}
+              </a>
+            ) : (
+              part.text
+            )
+          )}
+        </p>
+      )}
+      {guides.map((id) => <GuideResult key={id} id={id} />)}
+      {courts.length > 0 && <CourtResults courts={courts} />}
+      {games.length > 0 && <GameResults games={games} />}
+      {onPick && next.length > 0 && (
+        <div className="chat-next" role="group" aria-label={t("chatNext")}>
+          {next.map((id) => (
+            <button key={id} type="button" onClick={() => onPick(id, lang)}>{GUIDE_CARDS[id].title[lang]}</button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

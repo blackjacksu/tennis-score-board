@@ -32,6 +32,8 @@ export type CourtResource = {
   platform: string | null;
   url: string;
   phone: string | null;
+  /** The price at a glance, only when `note` states one. */
+  fee?: Bilingual;
   note: Bilingual;
   source: string;
   confirmed: boolean;
@@ -55,6 +57,7 @@ export const COURT_RESOURCES: CourtResource[] = [
     platform: "MyRec",
     url: `${NEWTON}details.aspx?FacilityID=15013`,
     phone: "617-796-1500",
+    fee: { en: "$10/hr", zh: "每小時 $10" },
     note: {
       en: "12 lighted courts at 140 Brandeis Rd, requested through the city portal at $10 per hour per court. The city also lists liability insurance and staff background checks, so ask whether those apply to individuals. School use comes first.",
       zh: "12 面有燈光球場，140 Brandeis Rd。透過市府系統申請，每面每小時 $10。市府另列出責任保險與員工背景查核要求，請詢問是否適用於個人。學校優先使用。",
@@ -127,6 +130,7 @@ export const COURT_RESOURCES: CourtResource[] = [
     platform: "ActiveNet",
     url: "https://anc.apm.activecommunities.com/walthamrecreation/home?onlineSiteId=0&locale=en-US&from_original_cui=true",
     phone: "781-314-3475",
+    fee: { en: "$5 resident · $25 non-resident", zh: "居民 $5 · 非居民 $25" },
     note: {
       en: "Graverson, Nipper Maher, McCabe and Lowell Field. For 1.5 hours: residents $5, up to two months ahead; non-residents $25, from one month to seven days ahead.",
       zh: "Graverson、Nipper Maher、McCabe 與 Lowell Field。每 1.5 小時：居民 $5，可提前兩個月；非居民 $25，須於一個月前至七天前預約。",
@@ -145,6 +149,7 @@ export const COURT_RESOURCES: CourtResource[] = [
     platform: "Rec",
     url: "https://www.rec.us/organizations/watertown?tab=locations",
     phone: "617-972-6494",
+    fee: { en: "$5 resident · $10 non-resident /hr", zh: "每小時居民 $5 · 非居民 $10" },
     note: {
       en: "Permits are $5 per hour for residents and $10 for non-residents.",
       zh: "每小時居民 $5、非居民 $10。",
@@ -181,6 +186,7 @@ export const COURT_RESOURCES: CourtResource[] = [
     platform: "MyRec",
     url: "https://belmontma.myrec.com/info/facilities/default.aspx",
     phone: "617-993-2760",
+    fee: { en: "$5/hr", zh: "每小時 $5" },
     note: {
       en: "Two courts at each park can be reserved for $5 per hour, up to two weeks ahead. Belmont residents only. Nets are usually up April to November.",
       zh: "每個公園有兩面可預約，每小時 $5，最多提前兩週，僅限 Belmont 居民。球網通常 4 月至 11 月架設。",
@@ -325,6 +331,7 @@ export const COURT_RESOURCES: CourtResource[] = [
     platform: "Community Pass",
     url: "https://www.westonma.gov/1013/Recreation-Fields-and-Courts",
     phone: null,
+    fee: { en: "Free for residents", zh: "居民免費" },
     note: {
       en: "Residents reserve selected courts free, up to one week ahead.",
       zh: "居民可免費預約部分球場，最多提前一週。",
@@ -471,6 +478,7 @@ export const COURT_RESOURCES: CourtResource[] = [
     platform: "DCR permit",
     url: "https://www.mass.gov/how-to/athletic-field-scheduling",
     phone: "617-626-1250",
+    fee: { en: "Usually free", zh: "多為免費" },
     note: {
       en: "DCR courts are generally free and first come, first served. Groups and scheduled play need a permit.",
       zh: "DCR 球場一般免費、先到先用。團體或排定活動需申請許可。",
@@ -491,6 +499,7 @@ export const COURT_RESOURCES: CourtResource[] = [
     platform: "CatchCorner",
     url: `${CATCHCORNER}sportsmens-tennis-and-enrichment-center`,
     phone: null,
+    fee: { en: "$47/hr", zh: "每小時 $47" },
     note: {
       en: "Indoor courts at 950 Blue Hill Ave, Dorchester. Open slots were $47 per hour in the week we checked.",
       zh: "室內球場，950 Blue Hill Ave, Dorchester。查詢當週時段為每小時 $47。",
@@ -509,9 +518,10 @@ export const COURT_RESOURCES: CourtResource[] = [
     platform: "CatchCorner",
     url: `${CATCHCORNER}woburn-racquet-club`,
     phone: "781-933-8850",
+    fee: { en: "$66–70/hr", zh: "每小時 $66–70" },
     note: {
-      en: "Indoor courts at 9 Webster St. Non-members book through CatchCorner; slots were $65 to $70 per hour in the week we checked.",
-      zh: "室內球場，9 Webster St。非會員透過 CatchCorner 預約，查詢當週為每小時 $65 至 $70。",
+      en: "Indoor courts at 9 Webster St. Non-members book through CatchCorner; $66 per hour on weekdays before 5 PM, $70 on evenings and weekends (2026-27 season).",
+      zh: "室內球場，9 Webster St。非會員透過 CatchCorner 預約，平日 17:00 前每小時 $66，晚間與週末 $70（2026-27 球季）。",
     },
     source: "https://www.woburnracquetclub.com",
     confirmed: true,
@@ -527,6 +537,7 @@ export const COURT_RESOURCES: CourtResource[] = [
     platform: "Club site",
     url: "https://www.winchesterindoortennis.com",
     phone: "781-729-4040",
+    fee: { en: "$69/hr singles", zh: "單打每小時 $69" },
     note: {
       en: "41 East St. No membership needed; book from same day to a week ahead. Singles $69 per hour, doubles $76 to $78.",
       zh: "41 East St。無須會員，可預約當天至一週內時段。單打每小時 $69，雙打 $76 至 $78。",
@@ -545,6 +556,7 @@ export const COURT_RESOURCES: CourtResource[] = [
     platform: "Club site",
     url: "https://www.weymouthclub.com/tennis/",
     phone: "781-337-4600",
+    fee: { en: "$60/hr", zh: "每小時 $60" },
     note: {
       en: "Non-members can book for the same day only, at $60 per hour. Payment is final.",
       zh: "非會員僅能預約當天，每小時 $60，付款後不退費。",

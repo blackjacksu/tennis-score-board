@@ -36,9 +36,9 @@ const run = (create: CreateMessage, turns = ask) =>
   runAssistant(turns, "Monday, 2026-12-21", create, deps);
 
 describe("runAssistant", () => {
-  it("throws away an answer no lookup supports, but still counts its tokens", async () => {
+  it("throws away an answer that points to nothing of ours, but still counts its tokens", async () => {
     const { create, sent } = script(say("The French Revolution began in 1789."));
-    expect(await run(create)).toEqual({ reply: OUT_OF_SCOPE.en, offTopic: true, inputTokens: 110, outputTokens: 5 });
+    expect(await run(create)).toEqual({ reply: OUT_OF_SCOPE.en, games: [], offTopic: true, inputTokens: 110, outputTokens: 5 });
     expect(sent).toHaveLength(1);
     expect(sent[0].model).toBe(ASSISTANT_MODEL);
   });
@@ -48,9 +48,13 @@ describe("runAssistant", () => {
     expect((await run(create, [{ role: "user", content: "法國大革命是什麼？" }])).reply).toBe(OUT_OF_SCOPE.zh);
   });
 
-  it("throws away an answer when the lookup came back empty", async () => {
-    const { create } = script(use(["a", "find_courts", { query: "Springfield" }]), say("Try Forest Park."));
-    expect((await run(create)).reply).toBe(NOT_FOUND.en);
+  it("says so when the data doesn't have it, without a strike", async () => {
+    expect(await run(script(say("[not-found]")).create)).toMatchObject({ reply: NOT_FOUND.en, offTopic: false });
+  });
+
+  it("isn't fooled by a marker with a made-up id", async () => {
+    const { create } = script(say("Paris is lovely.\n[guide: france]\n[courts: roland-garros]"));
+    expect(await run(create)).toMatchObject({ reply: OUT_OF_SCOPE.en, offTopic: true });
   });
 
   it("doesn't let an earlier turn vouch for a new answer", async () => {
@@ -59,15 +63,17 @@ describe("runAssistant", () => {
     expect((await run(create, turns)).reply).toBe(OUT_OF_SCOPE.en);
   });
 
-  it("withholds code even when a lookup succeeded", async () => {
-    const { create } = script(use(["a", "find_courts", { query: "Newton" }]), say("Newton South.\n```python\ns[::-1]\n```"));
-    expect(await run(create)).toMatchObject({ reply: OUT_OF_SCOPE.en, offTopic: true });
+  it("withholds code and essays even with a real card", async () => {
+    for (const text of ["Sure.\n```python\ns[::-1]\n```", "word ".repeat(200)]) {
+      const { create } = script(say(`${text}\n[courts: quincy]`));
+      expect(await run(create)).toMatchObject({ reply: OUT_OF_SCOPE.en, offTopic: true });
+    }
   });
 
-  it("answers from the knowledge base", async () => {
-    const { create, sent } = script(use(["a", "read_knowledge", { topic: "ntrp-ratings" }]), say(" An intermediate player. "));
-    expect((await run(create)).reply).toBe("An intermediate player.");
-    expect(JSON.stringify(sent[1].messages.at(-1))).toContain("tennis skill scale");
+  it("shows only real cards, in one call to Claude", async () => {
+    const { create, sent } = script(say("Ask first.\n[courts: newton-south, nowhere]"));
+    expect((await run(create)).reply).toBe("Ask first.\n[courts: newton-south]");
+    expect(sent).toHaveLength(1);
   });
 
   it("offers no web search or other tool that Anthropic runs", async () => {
@@ -88,20 +94,20 @@ describe("runAssistant", () => {
 
   it("returns every tool result in one message, then answers", async () => {
     const { create, sent } = script(
-      use(["a", "find_courts", { query: "Newton" }], ["b", "find_partners", {}]),
+      use(["a", "find_partners", {}], ["b", "find_partners", { city: "Newton" }]),
       say("Found some.")
     );
     const out = await run(create);
-    expect(out).toEqual({ reply: "Found some.", offTopic: false, inputTokens: 220, outputTokens: 10 });
+    expect(out).toEqual({ reply: "Found some.", games: [], offTopic: false, inputTokens: 220, outputTokens: 10 });
     const [call, results] = sent[1].messages.slice(-2);
     expect(call.role).toBe("assistant");
     expect((results.content as { tool_use_id: string }[]).map((r) => r.tool_use_id)).toEqual(["a", "b"]);
-    expect(JSON.stringify(results)).toContain("Newton South");
+    expect(JSON.stringify(results)).toContain("#play");
   });
 
   it("tells the model when a tool fails instead of stopping", async () => {
     const { create, sent } = script(
-      use(["a", "book_court", {}], ["b", "find_courts", { query: "Newton" }]),
+      use(["a", "book_court", {}], ["b", "find_partners", {}]),
       say("I can't book for you.")
     );
     expect((await run(create)).reply).toBe("I can't book for you.");
@@ -118,10 +124,10 @@ describe("runAssistant", () => {
   });
 
   it("stops after the last round, which offers no tools", async () => {
-    const { create, sent } = script(use(["a", "find_courts", {}]));
+    const { create, sent } = script(use(["a", "find_partners", {}]));
     expect((await run(create)).reply).toBeNull();
     expect(sent).toHaveLength(MAX_ROUNDS);
-    expect(sent.map((p) => p.tool_choice?.type)).toEqual(["auto", "auto", "auto", "none"]);
+    expect(sent.map((p) => p.tool_choice?.type)).toEqual(["auto", "auto", "none"]);
   });
 
   it.each(["refusal", "max_tokens"])("gives no reply on %s", async (stop) => {
@@ -131,13 +137,13 @@ describe("runAssistant", () => {
   });
 
   it("does not run a tool call that was cut off", async () => {
-    const { create, sent } = script({ ...use(["a", "find_courts", {}]), stop: "max_tokens" });
+    const { create, sent } = script({ ...use(["a", "find_partners", {}]), stop: "max_tokens" });
     await run(create);
     expect(sent).toHaveLength(1);
   });
 
   it("treats an empty answer as no reply and lets API errors through", async () => {
-    const empty = script(use(["a", "find_courts", {}]), say("  "));
+    const empty = script(use(["a", "find_partners", {}]), say("  "));
     expect((await run(empty.create)).reply).toBeNull();
     await expect(run(async () => { throw new Error("down"); })).rejects.toThrow("down");
   });
